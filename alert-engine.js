@@ -200,6 +200,13 @@ function normalizePhone(phone) {
 
 async function createAlert(db, userId, episode, opts) {
   opts = opts || {};
+  // A retrospective episode (research scoring of old history) must
+  // never become an alert row. Refusing here is the last guard: the
+  // sync path already skips retrospective episodes, but no caller
+  // should be able to create an alert for one by mistake. Without an
+  // alert row, the escalation sweep and the process-alerts cron have
+  // nothing to pick up later.
+  if (episode && episode.retrospective) return null;
   const ackToken = generateAckToken();
   const topSignals = episode.top_signals ? JSON.stringify(episode.top_signals) : null;
   const result = await db.run(

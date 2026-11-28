@@ -96,7 +96,59 @@ Without it, escalations still happen: the sweep runs on server startup
 and on every alert-status check (every 30 seconds while any user has
 the app open), so the worst case is a delay while the server sleeps.
 
-## 4. Diagnosing email delivery
+## 5. Retrospective (research) scoring - for the labelled history test
+
+A volunteer's old Fitbit history can be scored without ever alerting
+anyone. This is how the detector is tested against real past illness
+without waiting out a prospective trial, and it follows the standing
+rule that research is retrospective scoring: no alerts reach anyone
+during a study.
+
+How it works:
+
+- `POST /api/admin/retrospective-sync` (admin key, body
+  `{ userId, daysBack }`, daysBack defaults to 35, max 60 per sync)
+  pulls the volunteer's history and re-runs the detector, but creates
+  no alert, no "Are you okay?" check-in, no email, and no SMS. Every
+  episode and result row it writes is marked `retrospective = 1` in
+  the database.
+- `POST /api/admin/retrospective-mode` (admin key, body
+  `{ userId, enabled }`) marks or unmarks a user as a research
+  participant. While marked, every sync for that user (their own Sync
+  Now, the daily sync-all cron, Garmin webhooks) scores silently and
+  never alerts. Unmarking resumes live alerting. Episodes already
+  marked retrospective stay marked and never alert later, even after
+  the user is unmarked.
+- `GET /api/admin/users` (admin key) shows `retrospective_mode` per
+  user, so the operator can see who is marked.
+- Three guards, so a retrospective episode can never page a contact:
+  the run skips the alert call entirely; `maybeSendActAlerts` refuses
+  any episode flagged retrospective (checked against the stored
+  episodes row too); and `createAlert` in alert-engine.js refuses to
+  create an alert row for a retrospective episode. With no alert row,
+  the escalation sweep and the process-alerts cron have nothing to
+  pick up later.
+- Live behavior is unchanged: a normal sync alerts exactly as before,
+  and a new Act on a new trigger date after the study still alerts.
+
+Operator flow for a volunteer (do this in order):
+
+1. The volunteer connects their Fitbit or Garmin. Tell them NOT to
+   press Sync Now yet.
+2. Mark them retrospective right away:
+   `POST /api/admin/retrospective-mode` with
+   `{ userId, enabled: true }`. Do this promptly: the daily 07:00
+   sync-all cron would otherwise live-score their history first.
+3. Score their history:
+   `POST /api/admin/retrospective-sync` with `{ userId }`.
+4. Collect their unwell dates inside the pulled window (flu, cold,
+   injury, surgery recovery) and match flags to those dates: real
+   events flagged, lead time in days, flags with no matching illness.
+5. When the study ends for them, unmark them with
+   `{ userId, enabled: false }`. Old episodes stay retrospective and
+   never alert; new live Acts alert normally.
+
+## 6. Diagnosing email delivery
 
 If test emails or password resets never arrive, do NOT guess: ask the
 server what is wrong.
@@ -137,7 +189,10 @@ claiming it was sent.
 
 - Unit tests (no database needed): `node test-alerts.js` (alert engine),
   `node test-gmail-send.js` (Gmail API sender: message building, auth
-  states, honest failure reporting, no live calls).
+  states, honest failure reporting, no live calls),
+  `node test-retrospective.js` (silent retrospective scoring: a
+  backfilled Act creates no alert, email, SMS, or escalation record; a
+  live Act still alerts; retrospective episodes stay flagged).
 - In the app: Profile, "Test Full Alert Flow" runs the whole system
   with TEST messages. "Send Test Email" only tests email delivery.
 - Alert history in Profile shows every step of every alert.

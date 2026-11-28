@@ -17,6 +17,7 @@ const googleHealth = require('./google-health');
 const gmailSend = require('./gmail-send');
 const garminHealth = require('./garmin-health');
 const alertEngine = require('./alert-engine');
+const retrospective = require('./retrospective');
 const axios = require('axios');
 
 const app = express();
@@ -150,6 +151,14 @@ async function initDatabase() {
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_location_address TEXT`);
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_location_updated TIMESTAMP`);
 
+    // Retrospective (research) mode, set only by the operator through
+    // POST /api/admin/retrospective-mode. While on, every sync for this
+    // user scores silently: the detector runs and records episodes, but
+    // no alert, check-in, email, or SMS is ever created for them (see
+    // retrospective.js). Used for the labelled history test, so an old
+    // illness in backfilled data can never page an emergency contact.
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS retrospective_mode INTEGER DEFAULT 0`);
+
     // Google Health API tokens (Fitbit data). Tokens are AES-256-GCM
     // encrypted before storage; see google-health.js.
     await client.query(`CREATE TABLE IF NOT EXISTS fitbit_tokens (
@@ -215,8 +224,15 @@ async function initDatabase() {
       act INTEGER DEFAULT 0,
       in_baseline INTEGER DEFAULT 0,
       scored INTEGER DEFAULT 0,
+      retrospective INTEGER DEFAULT 0,
       PRIMARY KEY(user_id, date)
     )`);
+
+    // Retrospective flag: 1 when this row was computed by a
+    // retrospective (research) run, or when the day belonged to an
+    // episode already marked retrospective. Added after launch, so
+    // ALTER in case the table already exists in production.
+    await client.query(`ALTER TABLE detector_results ADD COLUMN IF NOT EXISTS retrospective INTEGER DEFAULT 0`);
 
     // Cycle phase recorded for each scored day ('follicular', 'luteal',
     // or NULL when unknown). Lets users see why a flag was or was not
@@ -287,8 +303,15 @@ async function initDatabase() {
       trigger_date TEXT,
       peak_composite REAL,
       top_signals TEXT,
-      merged_parts INTEGER DEFAULT 1
+      merged_parts INTEGER DEFAULT 1,
+      retrospective INTEGER DEFAULT 0
     )`);
+
+    // Retrospective flag: 1 when this episode was scored by a
+    // retrospective (research) run, or when its trigger date was already
+    // marked retrospective. A retrospective episode never creates an
+    // alert, not in its own run and not in any later live re-run.
+    await client.query(`ALTER TABLE episodes ADD COLUMN IF NOT EXISTS retrospective INTEGER DEFAULT 0`);
 
     // Current per-signal baselines (median centre + MAD sigma).
     await client.query(`CREATE TABLE IF NOT EXISTS baselines (
@@ -1989,10 +2012,26 @@ async function maybeSendActAlerts(userId, mergedEpisodes) {
   if (!user) return { checked: actEpisodes.length, created: 0 };
   let created = 0;
   for (const ep of actEpisodes) {
+    // A retrospective episode never creates an alert. The run itself
+    // is already silent, but if a retrospective episode ever reaches
+    // this function (a later live re-run, or a new caller), it is
+    // skipped here too. When in doubt, do not alert.
+    if (retrospective.episodeIsRetrospective(ep)) {
+      console.log('Skipping retrospective Act episode for user ' + userId + ' (trigger ' + ep.trigger_date + '). No alert created.');
+      continue;
+    }
     const existing = await dbGet('SELECT 1 AS x FROM alerts WHERE user_id = $1 AND trigger_date = $2', [userId, ep.trigger_date]);
     if (existing) continue;
     const legacy = await dbGet('SELECT 1 AS x FROM alerts_sent WHERE user_id = $1 AND trigger_date = $2', [userId, ep.trigger_date]);
     if (legacy) continue;
+    // The stored episodes row is the truth. If it is marked
+    // retrospective, never alert on it, even if the in-memory episode
+    // was not flagged.
+    const stored = await dbGet('SELECT retrospective FROM episodes WHERE user_id = $1 AND trigger_date = $2', [userId, ep.trigger_date]);
+    if (stored && stored.retrospective === 1) {
+      console.log('Skipping stored retrospective Act episode for user ' + userId + ' (trigger ' + ep.trigger_date + '). No alert created.');
+      continue;
+    }
     const vitalsSummary = await alertEngine.buildVitalsSummary(alertDb, userId, ep.top_signals);
     const alert = await alertEngine.createAlert(alertDb, userId, ep, { vitalsSummary });
     if (alert) {
@@ -2168,7 +2207,20 @@ function rowToDetectorVals(row) {
 // altitude, medications, menopause status) adjusts expectations so
 // normal, expected changes are not flagged as abnormal. Without any
 // context the detector behaves exactly as before.
-async function runDetectorForUser(userId) {
+// Re-run the detector over all of a user's daily summaries and store
+// the results. Deletes and re-creates detector_results, episodes, and
+// baselines, so every sync re-derives them from the same data.
+//
+// opts.retrospective marks the run as retrospective (research)
+// scoring. The run is also retrospective when the user is in
+// retrospective mode (users.retrospective_mode). A retrospective run
+// scores and records everything, but must never create an alert: the
+// caller skips maybeSendActAlerts, and the episodes it writes are
+// flagged retrospective. Episodes already flagged retrospective keep
+// the flag across later live re-runs, so an old illness can never
+// page a contact after the study ends. Returns the detector result
+// with result.retrospective set to the effective mode.
+async function runDetectorForUser(userId, opts) {
   const rows = await dbAll('SELECT * FROM daily_summaries WHERE user_id = $1 ORDER BY date ASC', [userId]);
   const dayRows = rows.map((r) => ({ date: r.date, vals: rowToDetectorVals(r) }));
 
@@ -2253,6 +2305,22 @@ async function runDetectorForUser(userId) {
     menopauseStatus,
   });
 
+  // Retrospective (research) scoring: true when the caller says so,
+  // or when this user is in retrospective mode. Resolve it before the
+  // old rows are deleted, and remember which episodes were already
+  // marked retrospective, so the flag survives the delete and
+  // re-create below.
+  const userModeRow = await dbGet('SELECT retrospective_mode FROM users WHERE id = $1', [userId]);
+  const runRetrospective = retrospective.isRetrospectiveRun(opts, userModeRow ? userModeRow.retrospective_mode : null);
+  const prevRetro = await dbAll(
+    'SELECT trigger_date, start_date, end_date FROM episodes WHERE user_id = $1 AND retrospective = 1',
+    [userId]
+  );
+  const prevRetroTriggers = new Set(prevRetro.map((r) => r.trigger_date).filter(Boolean));
+  const prevRetroDates = retrospective.datesCoveredByEpisodes(prevRetro);
+  retrospective.annotateEpisodes(result.mergedEpisodes, runRetrospective, prevRetroTriggers);
+  result.retrospective = runRetrospective;
+
   await dbRun('DELETE FROM detector_results WHERE user_id = $1', [userId]);
   await dbRun('DELETE FROM episodes WHERE user_id = $1', [userId]);
   await dbRun('DELETE FROM baselines WHERE user_id = $1', [userId]);
@@ -2268,21 +2336,22 @@ async function runDetectorForUser(userId) {
       menopauseStatus: d.menopauseStatus || null,
     };
     await dbRun(
-      `INSERT INTO detector_results (user_id, date, z_scores, composite, n_off, n_signals, watch, act, in_baseline, scored, cycle_phase, context_json)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      `INSERT INTO detector_results (user_id, date, z_scores, composite, n_off, n_signals, watch, act, in_baseline, scored, cycle_phase, context_json, retrospective)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         userId, d.date, JSON.stringify(d.zs), d.composite, d.nOff, d.nSignals,
         d.watch ? 1 : 0, actTriggerDates.has(d.date) ? 1 : 0,
         d.inBaseline ? 1 : 0, d.scored ? 1 : 0,
         d.cyclePhase || null, JSON.stringify(dayContext),
+        (runRetrospective || prevRetroDates.has(d.date)) ? 1 : 0,
       ]
     );
   }
   for (const e of result.mergedEpisodes) {
     await dbRun(
-      `INSERT INTO episodes (user_id, start_date, end_date, days, is_act, trigger_date, peak_composite, top_signals, merged_parts)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [userId, e.start, e.end, e.days, e.is_act ? 1 : 0, e.trigger_date, e.peak_composite, JSON.stringify(e.top_signals), e.merged_parts || 1]
+      `INSERT INTO episodes (user_id, start_date, end_date, days, is_act, trigger_date, peak_composite, top_signals, merged_parts, retrospective)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [userId, e.start, e.end, e.days, e.is_act ? 1 : 0, e.trigger_date, e.peak_composite, JSON.stringify(e.top_signals), e.merged_parts || 1, e.retrospective ? 1 : 0]
     );
   }
   for (const [signal, b] of Object.entries(result.baseline)) {
@@ -2296,7 +2365,11 @@ async function runDetectorForUser(userId) {
 
 // Sync one user's wearable data from Google Health, then re-run the
 // detector. Returns a summary of what changed.
-async function syncUser(userId, daysBack = 35) {
+// opts.retrospective scores silently (research mode): the detector
+// runs and records episodes, but no alert, check-in, email, or SMS is
+// created. The run is also retrospective when the user is in
+// retrospective mode (users.retrospective_mode).
+async function syncUser(userId, daysBack = 35, opts) {
   const accessToken = await getValidAccessToken(userId);
   const lastRow = await dbGet('SELECT MAX(date) AS max_date FROM daily_summaries WHERE user_id = $1', [userId]);
   const endDate = addDaysStr(todayStr(), 1); // exclusive end
@@ -2337,18 +2410,23 @@ async function syncUser(userId, daysBack = 35) {
     upserted += 1;
   }
 
-  const det = await runDetectorForUser(userId);
+  const det = await runDetectorForUser(userId, opts);
 
   // Create an alert for any new Act episode (deduped by trigger date).
   // Creating an alert does not contact anyone yet: the user gets 5
   // minutes to answer "Are you okay?" first. Never blocks the sync:
   // failures are logged and retried on the next sync.
+  // A retrospective run scores silently and never alerts, so this call
+  // is skipped entirely for one. maybeSendActAlerts also refuses
+  // retrospective episodes on its own, as a second guard.
   let alertsSent = 0;
-  try {
-    const alertResult = await maybeSendActAlerts(userId, det.mergedEpisodes);
-    alertsSent = alertResult.created;
-  } catch (e) {
-    console.error('Act alert check failed for user ' + userId + ':', e.message);
+  if (!det.retrospective) {
+    try {
+      const alertResult = await maybeSendActAlerts(userId, det.mergedEpisodes);
+      alertsSent = alertResult.created;
+    } catch (e) {
+      console.error('Act alert check failed for user ' + userId + ':', e.message);
+    }
   }
 
   const syncError = errors.length > 0 ? errors.join('; ') : null;
@@ -2364,6 +2442,7 @@ async function syncUser(userId, daysBack = 35) {
     episodes: det.mergedEpisodes.length,
     actEpisodes: det.mergedEpisodes.filter((e) => e.is_act).length,
     alertsSent,
+    retrospective: !!det.retrospective,
     fetchErrors: errors,
   };
 }
@@ -2568,11 +2647,14 @@ app.post('/api/garmin/webhook/:type?', async (req, res) => {
     if (upserted > 0) {
       // Re-run detector with the new data
       const det = await runDetectorForUser(userId);
-      // Check for new Act episodes and create alerts
-      try {
-        await maybeSendActAlerts(userId, det.mergedEpisodes);
-      } catch (e) {
-        console.error('Act alert check failed for Garmin user ' + userId + ':', e.message);
+      // Check for new Act episodes and create alerts. A retrospective
+      // run (research scoring) scores silently and never alerts.
+      if (!det.retrospective) {
+        try {
+          await maybeSendActAlerts(userId, det.mergedEpisodes);
+        } catch (e) {
+          console.error('Act alert check failed for Garmin user ' + userId + ':', e.message);
+        }
       }
     }
 
@@ -2729,6 +2811,52 @@ app.post('/api/admin/sync-all', requireAdminKey, async (req, res) => {
   } catch (err) {
     console.error('Sync-all error:', err);
     res.status(500).json({ error: 'Sync-all failed' });
+  }
+});
+
+// Score a user's wearable history silently, for the labelled
+// retrospective test. Pulls up to daysBack days (35 by default, 60
+// max) and re-runs the detector, but creates no alert, no "Are you
+// okay?" check-in, no email, and no SMS, and marks every episode and
+// result row retrospective. Run this for a volunteer AFTER they
+// connect their Fitbit or Garmin and BEFORE they run a live sync: a
+// live sync of old history would alert on an old illness. Admin key
+// required. Body: { userId, daysBack }.
+app.post('/api/admin/retrospective-sync', requireAdminKey, async (req, res) => {
+  try {
+    const userId = parseInt(req.body && req.body.userId, 10);
+    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    let daysBack = 35;
+    if (req.body && req.body.daysBack !== undefined) {
+      const parsed = parseInt(req.body.daysBack, 10);
+      if (Number.isFinite(parsed) && parsed > 0) daysBack = parsed;
+    }
+    const summary = await syncUser(userId, daysBack, { retrospective: true });
+    res.json({ userId, retrospective: true, ...summary });
+  } catch (err) {
+    console.error('Retrospective sync error:', err);
+    res.status(500).json({ error: 'Retrospective sync failed: ' + err.message });
+  }
+});
+
+// Mark or unmark a user as a retrospective (research) participant.
+// While marked, every sync for that user (their own Sync Now, the
+// daily sync-all cron, Garmin webhooks) scores silently and never
+// alerts. Unmarking resumes live alerting, but episodes already
+// marked retrospective stay marked and never alert later. Admin key
+// required. Body: { userId, enabled: true/false }.
+app.post('/api/admin/retrospective-mode', requireAdminKey, async (req, res) => {
+  try {
+    const userId = parseInt(req.body && req.body.userId, 10);
+    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    const enabled = !!(req.body && req.body.enabled);
+    const row = await dbGet('SELECT id FROM users WHERE id = $1', [userId]);
+    if (!row) return res.status(404).json({ error: 'User not found' });
+    await dbRun('UPDATE users SET retrospective_mode = $1 WHERE id = $2', [enabled ? 1 : 0, userId]);
+    res.json({ userId, retrospectiveMode: enabled });
+  } catch (err) {
+    console.error('Retrospective mode error:', err);
+    res.status(500).json({ error: 'Failed to set retrospective mode: ' + err.message });
   }
 });
 
@@ -2950,7 +3078,8 @@ app.get('/api/admin/users', requireAdminKey, async (req, res) => {
               (SELECT MAX(date) FROM daily_summaries d WHERE d.user_id = u.id) AS last_date,
               CASE WHEN EXISTS (SELECT 1 FROM fitbit_tokens f WHERE f.user_id = u.id) THEN 1 ELSE 0 END AS fitbit_connected,
               CASE WHEN EXISTS (SELECT 1 FROM garmin_tokens g WHERE g.user_id = u.id) THEN 1 ELSE 0 END AS garmin_connected,
-              u.subscription_status
+              u.subscription_status,
+              u.retrospective_mode
        FROM users u ORDER BY u.created_at DESC`
     );
     const usersNum = users.map((u) => ({
@@ -2963,6 +3092,7 @@ app.get('/api/admin/users', requireAdminKey, async (req, res) => {
       fitbit_connected: parseInt(u.fitbit_connected, 10),
       garmin_connected: parseInt(u.garmin_connected, 10),
       subscription_status: u.subscription_status,
+      retrospective_mode: parseInt(u.retrospective_mode, 10) || 0,
     }));
     res.json({ users: usersNum });
   } catch (err) {
