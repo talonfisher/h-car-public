@@ -295,6 +295,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <button id="login-btn" onclick="login()">Sign In</button>
 <div id="li-error" class="error hidden" role="alert"></div>
 <p style="margin-top:12px;text-align:center"><a href="#" onclick="showForgotPassword(); return false;" style="color:var(--teal);text-decoration:underline;font-size:14px">Forgot password?</a></p>
+<p style="margin-top:8px;text-align:center"><a href="#" onclick="showSmsReset(); return false;" style="color:var(--teal);text-decoration:underline;font-size:14px">Reset password by text</a></p>
 </div>
 <div id="forgot-form" class="hidden">
 <p style="margin-bottom:12px;font-size:14px;color:var(--muted)">Enter your email address and we will send you a link to reset your password.</p>
@@ -302,6 +303,38 @@ body.app-mode .bottom-nav{max-width:860px}
 <input type="email" id="fp-email" placeholder="you@example.com" autocomplete="email" enterkeyhint="send" required>
 <button id="forgot-btn" onclick="forgotPassword()">Send Reset Link</button>
 <div id="fp-message" class="hidden" role="status" style="margin-top:12px;padding:12px;border-radius:12px;font-size:14px"></div>
+<p style="margin-top:12px;text-align:center"><a href="#" onclick="showLoginForm(); return false;" style="color:var(--teal);text-decoration:underline;font-size:14px">Back to Sign In</a></p>
+</div>
+<div id="sms-reset-form" class="hidden">
+<p style="margin-bottom:12px;font-size:14px;color:var(--muted)">Enter your email address. We will text a 6-digit code to your phone or your emergency contact's phone. The code expires in 15 minutes.</p>
+<div id="sms-step-email">
+<label class="field-label" for="sms-email">Email address</label>
+<input type="email" id="sms-email" placeholder="you@example.com" autocomplete="email" enterkeyhint="send" required>
+<button id="sms-continue-btn" onclick="smsResetRequest()">Continue</button>
+</div>
+<div id="sms-step-choice" class="hidden">
+<p style="margin-bottom:12px;font-size:14px;color:var(--muted)">Text the code to:</p>
+<div id="sms-choices"></div>
+</div>
+<div id="sms-step-code" class="hidden">
+<p id="sms-sent-note" style="margin-bottom:12px;font-size:14px;color:var(--muted)"></p>
+<label class="field-label" for="sms-code">6-digit code</label>
+<input type="text" id="sms-code" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+<label class="field-label" for="sms-new-password">New password</label>
+<p class="input-hint">At least 8 characters.</p>
+<div style="position:relative;">
+<input type="password" id="sms-new-password" placeholder="At least 8 characters" autocomplete="new-password" enterkeyhint="next" required style="padding-right:70px;">
+<button type="button" onclick="togglePassword('sms-new-password', this)" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 12px;font-size:13px;background:var(--surface2);color:var(--muted);border:1px solid var(--line);">Show</button>
+</div>
+<label class="field-label" for="sms-new-password-confirm">Confirm new password</label>
+<div style="position:relative;">
+<input type="password" id="sms-new-password-confirm" placeholder="Type the same password again" autocomplete="new-password" enterkeyhint="go" required style="padding-right:70px;">
+<button type="button" onclick="togglePassword('sms-new-password-confirm', this)" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 12px;font-size:13px;background:var(--surface2);color:var(--muted);border:1px solid var(--line);">Show</button>
+</div>
+<button id="sms-verify-btn" onclick="smsResetVerify()">Reset Password</button>
+<p style="margin-top:12px;text-align:center"><a href="#" onclick="smsResetRequest(); return false;" style="color:var(--teal);text-decoration:underline;font-size:14px">Send a new code</a></p>
+</div>
+<div id="sms-message" class="hidden" role="status" style="margin-top:12px;padding:12px;border-radius:12px;font-size:14px"></div>
 <p style="margin-top:12px;text-align:center"><a href="#" onclick="showLoginForm(); return false;" style="color:var(--teal);text-decoration:underline;font-size:14px">Back to Sign In</a></p>
 </div>
 <h2 style="margin-top:28px;">What is H-CAR?</h2>
@@ -1411,6 +1444,11 @@ body.app-mode .bottom-nav{max-width:860px}
 <p style="color:var(--muted);font-size:13px;margin:8px 0 0 0;">Pre-menopause: your periods are still regular. Peri-menopause: your periods are changing or irregular, and your temperature varies more. Post-menopause: your periods have stopped for a year or more. Pick the one that fits best, or leave it blank. It only helps H-CAR allow for normal temperature changes.</p>
 </div>
 <div style="margin-top:12px;">
+<label style="display:block;font-size:13px;color:var(--muted);margin-bottom:4px;" for="about-you-phone">Your phone number</label>
+<input type="tel" id="about-you-phone" placeholder="250-465-0852" autocomplete="tel" style="padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;width:100%;max-width:320px;">
+<p style="color:var(--muted);font-size:13px;margin:8px 0 0 0;">Used only to text you a password reset code if you forget your password. It is never shown to anyone else, and it is never used for alerts. Your emergency contact gets alerts on their own number.</p>
+</div>
+<div style="margin-top:12px;">
 <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;"><input type="checkbox" id="auto-elevation-toggle" style="width:20px;height:20px;margin-top:2px;"> Automatically detect elevation</label>
 <p style="color:var(--muted);font-size:13px;margin:6px 0 0 0;">When this is on, the app uses your phone location to look up the elevation where you are, so high altitude days are handled without you having to remember. Only the elevation in metres is saved. Your location itself is never stored or shared, and the lookup happens on your phone. You can turn this off any time.</p>
 <p style="color:var(--muted);font-size:13px;margin:6px 0 0 0;">Press Save below to turn this on. Your phone will then ask if H-CAR can use your location. If you say no, nothing changes and you can still enter your elevation by hand in the morning check-in.</p>
@@ -1828,6 +1866,7 @@ function showTab(tab, element) {
   document.getElementById('signup-form').classList.toggle('hidden', tab !== 'signup');
   document.getElementById('login-form').classList.toggle('hidden', tab !== 'login');
   document.getElementById('forgot-form').classList.add('hidden');
+  document.getElementById('sms-reset-form').classList.add('hidden');
 }
 
 function showForgotPassword() {
@@ -1838,6 +1877,7 @@ function showForgotPassword() {
 
 function showLoginForm() {
   document.getElementById('forgot-form').classList.add('hidden');
+  document.getElementById('sms-reset-form').classList.add('hidden');
   document.getElementById('login-form').classList.remove('hidden');
 }
 
@@ -1875,6 +1915,120 @@ async function forgotPassword() {
     msgEl.classList.remove('hidden');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Send Reset Link'; }
+  }
+}
+
+// ---- Reset password by text ----
+// Step 1: enter email, get the masked phone choices on file.
+// Step 2: pick a phone, get the 6-digit code by text.
+// Step 3: enter the code and the new password.
+// The code is texted only to a phone already on file: the user's own
+// phone, or their emergency contact's phone. Full numbers are never
+// shown, only the masked form (***-***-0852).
+let smsResetEmail = '';
+
+function showSmsReset() {
+  document.getElementById('login-form').classList.add('hidden');
+  document.getElementById('forgot-form').classList.add('hidden');
+  document.getElementById('sms-reset-form').classList.remove('hidden');
+  document.getElementById('sms-step-email').classList.remove('hidden');
+  document.getElementById('sms-step-choice').classList.add('hidden');
+  document.getElementById('sms-step-code').classList.add('hidden');
+  const msgEl = document.getElementById('sms-message');
+  msgEl.textContent = '';
+  msgEl.classList.add('hidden');
+}
+
+function smsResetShowMessage(text, ok) {
+  const msgEl = document.getElementById('sms-message');
+  msgEl.textContent = text;
+  msgEl.style.background = ok ? 'var(--green-bg)' : 'var(--red-bg)';
+  msgEl.style.color = ok ? 'var(--green-ink)' : 'var(--red-ink)';
+  msgEl.classList.remove('hidden');
+}
+
+async function smsResetRequest() {
+  const email = document.getElementById('sms-email').value.trim();
+  const msgEl = document.getElementById('sms-message');
+  msgEl.classList.add('hidden');
+  if (!email) {
+    smsResetShowMessage('Please enter your email address.', false);
+    return;
+  }
+  if (!isValidEmail(email)) {
+    smsResetShowMessage('That email address does not look right. Please check it and try again.', false);
+    return;
+  }
+  const btn = document.getElementById('sms-continue-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Checking...'; }
+  try {
+    const data = await apiCall('/auth/request-sms-reset', 'POST', { email }, false);
+    smsResetEmail = email;
+    if (data.choices && data.choices.length > 0) {
+      const box = document.getElementById('sms-choices');
+      box.innerHTML = '';
+      data.choices.forEach(function (c) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = c.label + ' (' + c.masked + ')';
+        b.style.marginTop = '8px';
+        b.onclick = function () { smsResetSend(c.choice); };
+        box.appendChild(b);
+      });
+      document.getElementById('sms-step-email').classList.add('hidden');
+      document.getElementById('sms-step-choice').classList.remove('hidden');
+    } else {
+      // No choices came back: either the email is not registered, or
+      // it is and the server said so in its message. Show what the
+      // server said, nothing more.
+      smsResetShowMessage(data.message || 'If an account exists with that email, you can reset your password by text.', true);
+    }
+  } catch (e) {
+    smsResetShowMessage(e.message, false);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Continue'; }
+  }
+}
+
+async function smsResetSend(phoneChoice) {
+  const msgEl = document.getElementById('sms-message');
+  msgEl.classList.add('hidden');
+  try {
+    const data = await apiCall('/auth/send-sms-reset', 'POST', { email: smsResetEmail, phoneChoice: phoneChoice }, false);
+    document.getElementById('sms-step-choice').classList.add('hidden');
+    document.getElementById('sms-step-code').classList.remove('hidden');
+    document.getElementById('sms-sent-note').textContent = data.message;
+  } catch (e) {
+    smsResetShowMessage(e.message, false);
+  }
+}
+
+async function smsResetVerify() {
+  const code = document.getElementById('sms-code').value.trim();
+  const pw = document.getElementById('sms-new-password').value;
+  const confirm = document.getElementById('sms-new-password-confirm').value;
+  if (!/^\d{6}$/.test(code)) {
+    smsResetShowMessage('Enter the 6-digit code from the text message.', false);
+    return;
+  }
+  if (!pw || pw.length < 8) {
+    smsResetShowMessage('Password must be at least 8 characters.', false);
+    return;
+  }
+  if (pw !== confirm) {
+    smsResetShowMessage('Passwords do not match.', false);
+    return;
+  }
+  const btn = document.getElementById('sms-verify-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Resetting...'; }
+  try {
+    await apiCall('/auth/verify-sms-reset', 'POST', { email: smsResetEmail, code: code, newPassword: pw }, false);
+    document.getElementById('sms-step-code').classList.add('hidden');
+    smsResetShowMessage('Your password has been reset. You can now sign in with your new password.', true);
+  } catch (e) {
+    smsResetShowMessage(e.message, false);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Reset Password'; }
   }
 }
 
@@ -3151,6 +3305,8 @@ async function loadAboutYou() {
     currentAutoElevation = settings.autoElevation === true;
     const autoToggle = document.getElementById('auto-elevation-toggle');
     if (autoToggle) autoToggle.checked = currentAutoElevation;
+    const phoneInput = document.getElementById('about-you-phone');
+    if (phoneInput) phoneInput.value = settings.phone || '';
     syncThemeFromServer(settings.themePreference);
     updateFemaleSections();
     return settings;
@@ -3180,8 +3336,10 @@ async function saveAboutYou() {
   const meno = document.getElementById('menopause-select').value || null;
   const autoToggle = document.getElementById('auto-elevation-toggle');
   const autoElevation = autoToggle ? autoToggle.checked : currentAutoElevation;
+  const phoneInput = document.getElementById('about-you-phone');
+  const phone = phoneInput ? phoneInput.value.trim() : undefined;
   try {
-    const res = await apiCall('/settings', 'PUT', { biologicalSex: sex, menopauseStatus: meno, autoElevation: autoElevation, themePreference: currentThemePreference });
+    const res = await apiCall('/settings', 'PUT', { biologicalSex: sex, menopauseStatus: meno, autoElevation: autoElevation, themePreference: currentThemePreference, phone: phone });
     currentBiologicalSex = res.biologicalSex || null;
     currentAutoElevation = res.autoElevation === true;
     if (res.themePreference) syncThemeFromServer(res.themePreference);
@@ -4239,11 +4397,11 @@ function logout() {
 // Empty every auth form field and put password fields back to masked
 // with their Show buttons reset, so a signed-out form is blank.
 function clearAuthForms() {
-  ['su-name', 'su-email', 'su-password', 'su-password-confirm', 'li-email', 'li-password', 'fp-email'].forEach(function (id) {
+  ['su-name', 'su-email', 'su-password', 'su-password-confirm', 'li-email', 'li-password', 'fp-email', 'sms-email', 'sms-code', 'sms-new-password', 'sms-new-password-confirm'].forEach(function (id) {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  ['su-password', 'su-password-confirm', 'li-password'].forEach(function (id) {
+  ['su-password', 'su-password-confirm', 'li-password', 'sms-new-password', 'sms-new-password-confirm'].forEach(function (id) {
     const el = document.getElementById(id);
     if (!el) return;
     el.type = 'password';
@@ -4256,6 +4414,10 @@ function clearAuthForms() {
   });
   const fpMsg = document.getElementById('fp-message');
   if (fpMsg) { fpMsg.textContent = ''; fpMsg.classList.add('hidden'); }
+  const smsMsg = document.getElementById('sms-message');
+  if (smsMsg) { smsMsg.textContent = ''; smsMsg.classList.add('hidden'); }
+  const smsForm = document.getElementById('sms-reset-form');
+  if (smsForm) smsForm.classList.add('hidden');
 }
 
 // Tap a metric card to jump to the Current vs. Usual comparison.
@@ -4285,6 +4447,8 @@ bindEnter('su-password-confirm', signup);
 bindEnterFocus('li-email', 'li-password');
 bindEnter('li-password', login);
 bindEnter('fp-email', forgotPassword);
+bindEnter('sms-email', smsResetRequest);
+bindEnter('sms-new-password-confirm', smsResetVerify);
 bindEnter('promo-code-input', applyPromoCode);
 
 // First-load messages for the Render cold start: at 5 seconds say it is
