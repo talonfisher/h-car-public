@@ -18,6 +18,7 @@ const gmailSend = require('./gmail-send');
 const garminHealth = require('./garmin-health');
 const alertEngine = require('./alert-engine');
 const retrospective = require('./retrospective');
+const smsReset = require('./sms-reset');
 const axios = require('axios');
 
 const app = express();
@@ -97,6 +98,13 @@ async function initDatabase() {
       subscription_period_end TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )`);
+
+    // The user's own phone number. Used only to text them a password
+    // reset code if they forget their password (see sms-reset.js).
+    // It is never shown to anyone else and never used for alerts;
+    // alerts go to the emergency contact's own number. NULL until the
+    // user saves it in Profile, under About You.
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT`);
 
     // Emergency contact fields (added after launch, so ALTER in case
     // the table already exists in production).
@@ -435,6 +443,24 @@ async function initDatabase() {
       token TEXT UNIQUE NOT NULL,
       expires_at TIMESTAMP NOT NULL,
       used BOOLEAN DEFAULT FALSE,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(user_id) REFERENCES users(id)
+    )`);
+
+    // SMS password reset codes. Only the SHA-256 hash of the 6-digit
+    // code is stored, never the code itself. A code expires after 15
+    // minutes, dies after 5 wrong attempts, and is single-use. A new
+    // code marks older unused codes used, so only the latest code can
+    // ever work (see sms-reset.js).
+    await client.query(`CREATE TABLE IF NOT EXISTS sms_password_resets (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      code_hash TEXT NOT NULL,
+      phone_choice TEXT NOT NULL,
+      phone_masked TEXT,
+      expires_at TIMESTAMP NOT NULL,
+      used BOOLEAN DEFAULT FALSE,
+      attempts INTEGER DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(user_id) REFERENCES users(id)
     )`);
@@ -819,6 +845,153 @@ app.post('/api/reset-password', async (req, res) => {
     res.json({ message: 'Password has been reset. You can now sign in with your new password.' });
   } catch (err) {
     console.error('Reset password error:', err);
+    res.status(500).json({ error: 'Failed to reset password' });
+  }
+});
+
+// ---- SMS password reset (reset by text) ----
+// The email reset link never arrives while email sending is broken,
+// so a locked-out user can reset by text instead. The code goes to
+// a phone already on file only: the user's own phone (users.phone,
+// saved in Profile) or the primary emergency contact's phone. No
+// number is ever typed in at reset time, and no full number is ever
+// returned: the choices are masked (***-***-0852).
+// Sessions: sign-in tokens are stateless JWTs with a 7-day expiry and
+// there is no session blacklist anywhere in this app, so a reset
+// cannot log out other devices. That matches the email reset, which
+// does not invalidate sessions either.
+
+// Step 1: list the phones a reset code can be texted to.
+// POST /api/auth/request-sms-reset { email }
+// Unknown email returns the same generic message as the email reset
+// flow, so this endpoint never confirms whether an address is
+// registered. A known account with no phone on file gets a plain
+// error saying so: the person needs to know to add a phone, and
+// there is no other way to tell them.
+app.post('/api/auth/request-sms-reset', async (req, res) => {
+  const { email } = req.body;
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ error: 'Email address is required' });
+  }
+  const emailLower = email.toLowerCase().trim();
+  if (!isValidEmail(emailLower)) {
+    return res.status(400).json({ error: 'Please enter a valid email address' });
+  }
+  try {
+    const user = await dbGet('SELECT id, phone, emergency_contact_name, emergency_contact_phone FROM users WHERE email = $1', [emailLower]);
+    if (!user) {
+      return res.json({ message: 'If an account exists with that email, you can reset your password by text.' });
+    }
+    const choices = smsReset.pickResetPhones(user);
+    if (choices.length === 0) {
+      return res.status(400).json({ error: 'No phone number is on file for this account, so a reset code cannot be sent by text. Add a phone number in Profile, under About You, once you are signed in, or email talonfisher66@gmail.com for help.' });
+    }
+    res.json({ choices: choices.map((c) => ({ choice: c.choice, label: c.label, masked: c.masked })) });
+  } catch (err) {
+    console.error('SMS reset request error:', err);
+    res.status(500).json({ error: 'Failed to process password reset request' });
+  }
+});
+
+// Step 2: send the 6-digit code to the chosen phone.
+// POST /api/auth/send-sms-reset { email, phoneChoice }
+// phoneChoice is 'mine' or 'emergency' only. At most 3 codes per hour
+// per account. If Twilio is not configured the answer is an honest
+// 503 and nothing is sent (see sms-reset.js).
+app.post('/api/auth/send-sms-reset', async (req, res) => {
+  const { email, phoneChoice } = req.body;
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ error: 'Email address is required' });
+  }
+  const emailLower = email.toLowerCase().trim();
+  if (!isValidEmail(emailLower)) {
+    return res.status(400).json({ error: 'Please enter a valid email address' });
+  }
+  try {
+    const user = await dbGet('SELECT id, phone, emergency_contact_name, emergency_contact_phone FROM users WHERE email = $1', [emailLower]);
+    // Unknown email: same generic answer as step 1, nothing sent.
+    if (!user) {
+      return res.json({ message: 'If an account exists with that email, a reset code has been sent by text.' });
+    }
+    const recent = await dbGet(
+      'SELECT COUNT(*) AS count FROM sms_password_resets WHERE user_id = $1 AND created_at > NOW() - INTERVAL \'1 hour\'',
+      [user.id]
+    );
+    const recentCount = parseInt((recent && recent.count) || 0, 10);
+    const result = await smsReset.sendResetCode({
+      user,
+      phoneChoice,
+      recentCount,
+      isSmsConfigured,
+      sendSms,
+      insertCode: async (row) => {
+        // A new code replaces any older unused codes, so only the
+        // latest code can ever work (same pattern as the email reset
+        // tokens). This runs only after the Twilio and rate-limit
+        // checks pass, so a refused request never burns a live code.
+        await dbRun('UPDATE sms_password_resets SET used = TRUE WHERE user_id = $1 AND used = FALSE', [row.userId]);
+        const inserted = await dbRun(
+          'INSERT INTO sms_password_resets (user_id, code_hash, phone_choice, phone_masked, expires_at) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+          [row.userId, row.codeHash, row.phoneChoice, row.phoneMasked, row.expiresAt]
+        );
+        return inserted.lastID;
+      },
+      deleteCode: async (codeId) => {
+        await dbRun('DELETE FROM sms_password_resets WHERE id = $1', [codeId]);
+      },
+    });
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.json({ message: 'A 6-digit code was sent by text to ' + result.masked + '. It expires in 15 minutes.' });
+  } catch (err) {
+    console.error('SMS reset send error:', err);
+    res.status(500).json({ error: 'Failed to send reset code' });
+  }
+});
+
+// Step 3: verify the code and set the new password.
+// POST /api/auth/verify-sms-reset { email, code, newPassword }
+// The code is checked with a constant-time compare against the
+// stored hash, then the password is set with the same bcrypt hashing
+// the email reset uses. A correct code burns itself and every other
+// outstanding code for the account.
+app.post('/api/auth/verify-sms-reset', async (req, res) => {
+  const { email, code, newPassword } = req.body;
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ error: 'Email address is required' });
+  }
+  const emailLower = email.toLowerCase().trim();
+  if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
+    return res.status(400).json({ error: 'New password must be at least 8 characters' });
+  }
+  if (!code || typeof code !== 'string' || !/^\d{6}$/.test(code.trim())) {
+    return res.status(400).json({ error: 'Enter the 6-digit code from the text message.' });
+  }
+  try {
+    const user = await dbGet('SELECT id FROM users WHERE email = $1', [emailLower]);
+    // Unknown email: same answer as a wrong code, so this endpoint
+    // never confirms whether an address is registered.
+    const row = user
+      ? await dbGet('SELECT * FROM sms_password_resets WHERE user_id = $1 AND used = FALSE ORDER BY created_at DESC LIMIT 1', [user.id])
+      : null;
+    const check = smsReset.checkResetCode(code.trim(), row);
+    if (!check.ok) {
+      if (row) {
+        if (check.dead) {
+          await dbRun('UPDATE sms_password_resets SET used = TRUE, attempts = $1 WHERE id = $2', [check.attempts, row.id]);
+        } else if (check.attempts !== (row.attempts || 0)) {
+          await dbRun('UPDATE sms_password_resets SET attempts = $1 WHERE id = $2', [check.attempts, row.id]);
+        }
+      }
+      return res.status(400).json({ error: check.error });
+    }
+    const hash = await bcrypt.hash(newPassword, 10);
+    await dbRun('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, user.id]);
+    await dbRun('UPDATE sms_password_resets SET used = TRUE WHERE user_id = $1 AND used = FALSE', [user.id]);
+    res.json({ message: 'Password has been reset. You can now sign in with your new password.' });
+  } catch (err) {
+    console.error('SMS reset verify error:', err);
     res.status(500).json({ error: 'Failed to reset password' });
   }
 });
@@ -3854,9 +4027,9 @@ app.get('/api/export', authenticateToken, async (req, res) => {
 // GET /api/settings - Get user settings
 app.get('/api/settings', authenticateToken, async (req, res) => {
   try {
-    const user = await dbGet('SELECT sensitivity, biological_sex, menopause_status, auto_elevation, theme_preference FROM users WHERE id = $1', [req.user.id]);
+    const user = await dbGet('SELECT sensitivity, biological_sex, menopause_status, auto_elevation, theme_preference, phone FROM users WHERE id = $1', [req.user.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json({ sensitivity: user.sensitivity || 'balanced', biologicalSex: user.biological_sex || null, menopauseStatus: user.menopause_status || null, autoElevation: !!user.auto_elevation, themePreference: user.theme_preference || 'dark' });
+    res.json({ sensitivity: user.sensitivity || 'balanced', biologicalSex: user.biological_sex || null, menopauseStatus: user.menopause_status || null, autoElevation: !!user.auto_elevation, themePreference: user.theme_preference || 'dark', phone: user.phone || null });
   } catch (err) {
     console.error('Get settings error:', err);
     res.status(500).json({ error: 'Failed to get settings' });
@@ -3916,8 +4089,26 @@ app.put('/api/settings', authenticateToken, async (req, res) => {
       }
       await dbRun('UPDATE users SET theme_preference = $1 WHERE id = $2', [themePreference, req.user.id]);
     }
-    const updated = await dbGet('SELECT sensitivity, biological_sex, menopause_status, auto_elevation, theme_preference FROM users WHERE id = $1', [req.user.id]);
-    res.json({ ok: true, sensitivity: updated.sensitivity || 'balanced', biologicalSex: updated.biological_sex || null, menopauseStatus: updated.menopause_status || null, autoElevation: !!updated.auto_elevation, themePreference: updated.theme_preference || 'dark' });
+    // The user's own phone number. Used only to text them a password
+    // reset code. It is never shown to anyone else and never used for
+    // alerts. Empty or null clears it. Stored as typed; the reset
+    // flow normalizes it when dialing (see sms-reset.js).
+    const { phone } = req.body;
+    if (phone !== undefined) {
+      if (phone === null || phone === '') {
+        await dbRun('UPDATE users SET phone = NULL WHERE id = $1', [req.user.id]);
+      } else if (typeof phone !== 'string') {
+        return res.status(400).json({ error: 'Phone number must be a string' });
+      } else {
+        const digits = phone.replace(/\D/g, '');
+        if (digits.length < 10 || digits.length > 15) {
+          return res.status(400).json({ error: 'Phone number must be 10 to 15 digits' });
+        }
+        await dbRun('UPDATE users SET phone = $1 WHERE id = $2', [phone.trim(), req.user.id]);
+      }
+    }
+    const updated = await dbGet('SELECT sensitivity, biological_sex, menopause_status, auto_elevation, theme_preference, phone FROM users WHERE id = $1', [req.user.id]);
+    res.json({ ok: true, sensitivity: updated.sensitivity || 'balanced', biologicalSex: updated.biological_sex || null, menopauseStatus: updated.menopause_status || null, autoElevation: !!updated.auto_elevation, themePreference: updated.theme_preference || 'dark', phone: updated.phone || null });
   } catch (err) {
     console.error('Update settings error:', err);
     res.status(500).json({ error: 'Failed to update settings' });

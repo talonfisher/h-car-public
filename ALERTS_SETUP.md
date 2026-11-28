@@ -96,6 +96,48 @@ Without it, escalations still happen: the sweep runs on server startup
 and on every alert-status check (every 30 seconds while any user has
 the app open), so the worst case is a delay while the server sleeps.
 
+## 4. SMS password reset (Twilio) - same setup as section 1
+
+The email reset link never arrives while email sending is broken, so
+a locked-out user can reset by text instead. It uses the same three
+Twilio env vars as section 1 (`TWILIO_ACCOUNT_SID`,
+`TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`): no new account, no new
+number, no new env vars. If Twilio is not configured, the reset
+answers with an honest 503 saying texting is not set up yet, and
+sends nothing.
+
+How it works:
+
+1. On the Sign In screen, tap "Reset password by text" and enter the
+   account email.
+2. Pick which phone to text: the user's own phone, or their primary
+   emergency contact's phone. Only masked numbers are shown
+   (`***-***-0852`), and only numbers already on file can be picked.
+   Nothing is typed in at reset time.
+3. A 6-digit code arrives by text. It expires in 15 minutes, dies
+   after 5 wrong attempts, and can be used once. A new code replaces
+   any older unused codes. At most 3 codes per hour per account.
+4. Enter the code and the new password (at least 8 characters, same
+   bcrypt hashing as the email reset). The code and every other
+   outstanding code for the account are then burned.
+
+Where the numbers come from:
+
+- The user's own phone is stored on the account: Profile, About You,
+  "Your phone number". It is used only for reset codes, never shown
+  to anyone else, and never used for alerts. If it is not on file,
+  the "My phone" choice simply does not appear.
+- The emergency contact's phone is the primary emergency contact
+  number already stored in Profile. If it is not on file, that choice
+  does not appear either. If neither number is on file, the reset
+  says so plainly and points at Profile or talonfisher66@gmail.com.
+
+Twilio trial notes: a trial number only texts numbers verified in the
+Twilio console, so verify both numbers there (or use a paid number,
+about $1/month, which texts anyone). Twilio charges per text out of
+the $15 trial credit. The reset text is one plain message with the
+code and the 15 minute expiry, no links.
+
 ## 5. Retrospective (research) scoring - for the labelled history test
 
 A volunteer's old Fitbit history can be scored without ever alerting
@@ -192,7 +234,11 @@ claiming it was sent.
   states, honest failure reporting, no live calls),
   `node test-retrospective.js` (silent retrospective scoring: a
   backfilled Act creates no alert, email, SMS, or escalation record; a
-  live Act still alerts; retrospective episodes stay flagged).
+  live Act still alerts; retrospective episodes stay flagged),
+  `node test-sms-reset.js` (SMS password reset: code hashing and
+  constant-time compare, masking, expiry, 5-attempt kill, single use,
+  3-per-hour rate limit, honest 503 when Twilio is not configured,
+  and the happy path with Twilio mocked).
 - In the app: Profile, "Test Full Alert Flow" runs the whole system
   with TEST messages. "Send Test Email" only tests email delivery.
 - Alert history in Profile shows every step of every alert.

@@ -220,9 +220,14 @@ async function run() {
     // Strip both :root blocks; what remains must not contain a dark
     // theme hex. White button text (#FFFFFF / #fff) and the danger
     // hover red (#8F1B12) are intentional in both themes and excluded.
+    // The theme-color meta tag is also excluded: it is browser chrome
+    // metadata for the installed home screen app, not a UI color, and
+    // a meta tag cannot reference a CSS variable, so it must be a
+    // literal hex.
     let stripped = indexHtml
       .replace(/:root\{[\s\S]*?\n\}/, '')
-      .replace(/:root\[data-theme="light"\]\{[\s\S]*?\n\}/, '');
+      .replace(/:root\[data-theme="light"\]\{[\s\S]*?\n\}/, '')
+      .replace(/<meta name="theme-color"[^>]*>/, '');
     const darkHexes = ['#0A0A1A', '#1A1A2E', '#12122A', '#22223A', '#2D2D4A',
       '#7C5CFF', '#9D7BFF', '#2A2350', '#6B4FE0', '#F59E0B', '#EF4444',
       '#10B981', '#0F2E22', '#2E2410', '#2E1512'];
