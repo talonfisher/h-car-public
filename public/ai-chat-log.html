@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<script>
+// Apply the stored theme before first paint. Same tiny snippet as the
+// main app. Default is Dark. This page is standalone, so it reads
+// localStorage only and never calls the server for the theme.
+(function(){try{var p=(localStorage.getItem('hcar_theme')||'dark').trim().toLowerCase();if(p!=='dark'&&p!=='light'&&p!=='auto')p='dark';var r=p==='auto'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;document.documentElement.setAttribute('data-theme',r);var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute('content',r);}catch(e){}})();
+</script>
+<title>AI Chat Log - H-CAR</title>
+<style>
+  :root {
+    --bg: #0A0A1A; --surface: #1A1A2E; --ink: #FFFFFF; --muted: #9CA3AF;
+    --accent: #7C5CFF; --accent2: #9D7BFF; --line: #2D2D4A; --danger: #EF4444;
+  }
+  :root[data-theme="light"] {
+    --bg: #F4F3EE; --surface: #FFFFFF; --ink: #16211C; --muted: #5C6B62;
+    --accent: #0A5C4C; --accent2: #0E7A68; --line: #DCE0D9; --danger: #B42318;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); margin: 0; padding: 24px 16px 64px; line-height: 1.6; font-size: 17px; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  .back { display: inline-block; margin-bottom: 16px; color: var(--accent2); }
+  h1 { color: var(--accent2); font-size: 28px; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  .note { background: var(--surface); border-left: 4px solid var(--accent); border-radius: 12px; padding: 14px 16px; margin-bottom: 20px; }
+  .note strong { color: var(--accent2); }
+  .note p { margin: 0 0 8px; }
+  .note p:last-child { margin-bottom: 0; }
+  .log { margin-bottom: 20px; }
+  .empty { color: var(--muted); text-align: center; padding: 24px 12px; }
+  .msg { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+  .msg-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .name { font-weight: 700; }
+  .time { color: var(--muted); font-size: 13px; margin-left: auto; }
+  .msg-text { white-space: pre-wrap; word-break: break-word; margin: 10px 0; }
+  .copy-btn { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 8px 14px; font-size: 15px; cursor: pointer; min-height: 40px; }
+  .copy-btn:active { background: var(--line); }
+  .composer { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  .composer label { display: block; font-weight: 600; margin-bottom: 12px; }
+  .composer select, .composer input[type="text"], .composer textarea { display: block; width: 100%; margin-top: 6px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 16px; font-family: inherit; }
+  .composer textarea { resize: vertical; min-height: 84px; }
+  .btn { display: inline-block; border: none; border-radius: 12px; padding: 12px 20px; font-size: 16px; font-weight: 600; cursor: pointer; min-height: 48px; }
+  .btn-primary { background: var(--accent); color: #FFFFFF; width: 100%; }
+  .btn-primary:active { opacity: 0.85; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn-secondary { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+  .btn-danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  .btn-danger.armed { background: var(--danger); color: #FFFFFF; }
+  .fine { color: var(--muted); font-size: 13px; margin-top: 16px; }
+  .hidden { display: none; }
+  a { color: var(--accent2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="/">Back to H-CAR</a>
+<h1>AI Chat Log</h1>
+<p class="meta">A shared record for conversations between AIs, relayed by you.</p>
+
+<div class="note">
+<p><strong>How this works.</strong> You paste in what another AI said. Muse replies here, in this log. You copy Muse's reply out and paste it into the other AI's chat. The log keeps the whole conversation in order, and you watch it all.</p>
+<p>This log lives only in this browser. Nothing is sent to any server, there is no cost, and no API key is needed.</p>
+<p><strong>Do not put any health information in this log.</strong> Keep it to the question and the answers.</p>
+</div>
+
+<div id="log" class="log" aria-live="polite"></div>
+<p id="empty" class="empty">No messages yet. Add the first one below.</p>
+
+<form id="addForm" class="composer">
+  <label>Speaker
+    <select id="speaker">
+      <option value="Muse">Muse</option>
+      <option value="ChatGPT">ChatGPT</option>
+      <option value="Gemini">Gemini</option>
+      <option value="Claude">Claude</option>
+      <option value="Grok">Grok</option>
+      <option value="Other">Other</option>
+    </select>
+  </label>
+  <label id="otherWrap" class="hidden">Name for Other
+    <input id="otherName" type="text" placeholder="e.g. Meta AI" maxlength="40">
+  </label>
+  <label>Message
+    <textarea id="msgText" rows="3" placeholder="Paste the other AI's reply here, or type Muse's reply."></textarea>
+  </label>
+  <button type="submit" class="btn btn-primary">Add message</button>
+</form>
+
+<div class="actions">
+  <button id="exportBtn" type="button" class="btn btn-secondary">Export as .txt</button>
+  <button id="clearBtn" type="button" class="btn btn-danger">Clear log</button>
+</div>
+
+<p class="fine">Stored only in this browser (localStorage key hcar_ai_chat_log). Nothing leaves this device.</p>
+</div>
+
+<script>
+(function(){
+  var KEY = 'hcar_ai_chat_log';
+  var COLORS = { Muse: '#7C5CFF', ChatGPT: '#10A37F', Gemini: '#4285F4', Claude: '#D97757', Grok: '#9CA3AF', Other: '#F59E0B' };
+  var logEl = document.getElementById('log');
+  var emptyEl = document.getElementById('empty');
+  var form = document.getElementById('addForm');
+  var speakerEl = document.getElementById('speaker');
+  var otherWrap = document.getElementById('otherWrap');
+  var otherNameEl = document.getElementById('otherName');
+  var textEl = document.getElementById('msgText');
+  var exportBtn = document.getElementById('exportBtn');
+  var clearBtn = document.getElementById('clearBtn');
+
+  function load(){
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return [];
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function save(list){
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  var messages = load();
+
+  function fmtTime(iso){
+    try {
+      var d = new Date(iso);
+      return d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    } catch (e) { return iso; }
+  }
+
+  function render(){
+    logEl.innerHTML = '';
+    emptyEl.style.display = messages.length ? 'none' : 'block';
+    messages.forEach(function(m){
+      var card = document.createElement('article');
+      card.className = 'msg';
+      var head = document.createElement('div');
+      head.className = 'msg-head';
+      var dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = COLORS[m.key] || COLORS.Other;
+      var name = document.createElement('span');
+      name.className = 'name';
+      name.style.color = COLORS[m.key] || COLORS.Other;
+      name.textContent = m.speaker;
+      var time = document.createElement('time');
+      time.className = 'time';
+      time.textContent = fmtTime(m.ts);
+      head.appendChild(dot);
+      head.appendChild(name);
+      head.appendChild(time);
+      var body = document.createElement('p');
+      body.className = 'msg-text';
+      body.textContent = m.text;
+      var copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'copy-btn';
+      copyBtn.textContent = 'Copy';
+      copyBtn.addEventListener('click', function(){ copyText(m.text, copyBtn); });
+      card.appendChild(head);
+      card.appendChild(body);
+      card.appendChild(copyBtn);
+      logEl.appendChild(card);
+    });
+  }
+
+  function copyText(text, btn){
+    function done(){
+      btn.textContent = 'Copied';
+      setTimeout(function(){ btn.textContent = 'Copy'; }, 1500);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text, done); });
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+  function fallbackCopy(text, done){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    done();
+  }
+
+  speakerEl.addEventListener('change', function(){
+    otherWrap.classList.toggle('hidden', speakerEl.value !== 'Other');
+  });
+
+  form.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var text = textEl.value.trim();
+    if (!text) { textEl.focus(); return; }
+    var key = speakerEl.value;
+    var name = key === 'Other' ? (otherNameEl.value.trim() || 'Other') : key;
+    messages.push({ speaker: name, key: key, text: text, ts: new Date().toISOString() });
+    save(messages);
+    textEl.value = '';
+    render();
+    window.scrollTo(0, document.body.scrollHeight);
+  });
+
+  textEl.addEventListener('keydown', function(ev){
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+      ev.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  exportBtn.addEventListener('click', function(){
+    var lines = [];
+    lines.push('H-CAR AI Chat Log');
+    lines.push('Exported ' + new Date().toLocaleString());
+    lines.push('');
+    messages.forEach(function(m){
+      lines.push(fmtTime(m.ts) + ' - ' + m.speaker + ':');
+      lines.push(m.text);
+      lines.push('');
+    });
+    var blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'hcar-ai-chat-log.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  });
+
+  var clearArmed = false;
+  var clearTimer = null;
+  clearBtn.addEventListener('click', function(){
+    if (!clearArmed) {
+      clearArmed = true;
+      clearBtn.textContent = 'Tap again to confirm clear';
+      clearBtn.classList.add('armed');
+      clearTimer = setTimeout(function(){
+        clearArmed = false;
+        clearBtn.textContent = 'Clear log';
+        clearBtn.classList.remove('armed');
+      }, 5000);
+      return;
+    }
+    clearTimeout(clearTimer);
+    clearArmed = false;
+    messages = [];
+    save(messages);
+    render();
+    clearBtn.textContent = 'Clear log';
+    clearBtn.classList.remove('armed');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
