@@ -15,6 +15,7 @@ const cycle = require('./cycle');
 const context = require('./context');
 const googleHealth = require('./google-health');
 const gmailSend = require('./gmail-send');
+const geminiRelay = require('./gemini-relay');
 const garminHealth = require('./garmin-health');
 const alertEngine = require('./alert-engine');
 const retrospective = require('./retrospective');
@@ -608,7 +609,7 @@ function authenticateToken(req, res, next) {
 
 // Health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', app: 'H-CAR', version: '1.4.0', googleHealthConfigured: googleHealth.isConfigured(), garminConfigured: garminHealth.isConfigured(), database: 'postgres', smsConfigured: isSmsConfigured(), pushConfigured: isPushConfigured() });
+  res.json({ status: 'ok', app: 'H-CAR', version: '1.4.0', googleHealthConfigured: googleHealth.isConfigured(), garminConfigured: garminHealth.isConfigured(), database: 'postgres', smsConfigured: isSmsConfigured(), pushConfigured: isPushConfigured(), geminiConfigured: geminiRelay.isGeminiRelayConfigured() });
 });
 
 // Page visitor counter (public, no auth required)
@@ -659,6 +660,35 @@ app.get('/api/config', (req, res) => {
     price: 5.00,
     currency: 'CAD'
   });
+});
+
+// Gemini relay for The AI Commons (public, rate limited, free tier only)
+// POST /api/ai/gemini - Sends the Commons log to Gemini and returns its
+// reply. The API key lives only in the Render env var GEMINI_API_KEY
+// and is never logged or returned. The relay is rate limited per IP
+// (10 per hour) with a daily cap (50), so the public room page cannot
+// be used to burn the free-tier quota. See gemini-relay.js and
+// GEMINI_SETUP.md. Errors are honest: 503 when the key is not set,
+// 400 for a bad request, 429 when a limit is hit, 502 when the Gemini
+// API call fails. Nothing is ever invented as a reply.
+app.post('/api/ai/gemini', async (req, res) => {
+  if (!geminiRelay.isGeminiRelayConfigured()) {
+    return res.status(503).json({ error: 'The Gemini relay is not configured yet. Add GEMINI_API_KEY in Render and redeploy.' });
+  }
+  const checked = geminiRelay.validateRelayRequest(req.body);
+  if (!checked.ok) {
+    return res.status(400).json({ error: checked.error });
+  }
+  const ip = geminiRelay.clientIpFromRequest(req);
+  const quota = geminiRelay.consumeGeminiQuota(ip);
+  if (!quota.allowed) {
+    return res.status(429).json({ error: quota.reason });
+  }
+  const result = await geminiRelay.callGeminiApi(checked.messages, checked.instruction);
+  if (!result.ok) {
+    return res.status(502).json({ error: result.error });
+  }
+  res.json({ reply: result.text, model: result.model });
 });
 
 // Signup
