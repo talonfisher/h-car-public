@@ -32,6 +32,15 @@ const { google } = require('googleapis');
 const crypto = require('crypto');
 
 const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+// gmail.readonly is required because the setup callback and the
+// smtp-status check both call gmail.users.getProfile to confirm the
+// account, and getProfile is NOT allowed by gmail.send alone. With
+// gmail.send only, Google returns 403 "Insufficient Permission" on
+// getProfile, so the consent flow fails even though consent itself
+// worked. Readonly does not read mail, it only allows the profile
+// check. Both scopes must also be listed in Cloud Console Data Access.
+const GMAIL_PROFILE_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+const GMAIL_SCOPES = [GMAIL_SEND_SCOPE, GMAIL_PROFILE_SCOPE];
 const GMAIL_API_TIMEOUT_MS = 30000;
 const AUTH_STATE_TTL_MS = 10 * 60 * 1000; // setup link is good for 10 minutes
 
@@ -86,7 +95,7 @@ function getGmailAuthUrl(state) {
   return client.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent', // forces a fresh refresh token even if already granted
-    scope: [GMAIL_SEND_SCOPE],
+    scope: GMAIL_SCOPES,
     state,
   });
 }
@@ -221,6 +230,8 @@ async function sendViaGmailApi(to, subject, text, clientOverride) {
 
 module.exports = {
   GMAIL_SEND_SCOPE,
+  GMAIL_PROFILE_SCOPE,
+  GMAIL_SCOPES,
   GMAIL_API_TIMEOUT_MS,
   bareAddress,
   gmailSenderAddress,

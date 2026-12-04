@@ -3149,7 +3149,11 @@ app.get('/api/admin/smtp-status', requireAdminKey, async (req, res) => {
 //   1. GET /api/admin/gmail-auth-url (admin key) -> Google consent URL.
 //      Before this works, the redirect URI below must be added to the
 //      "H-CAR Web Client" OAuth client in Google Cloud Console
-//      (APIs & Services > Credentials > Authorized redirect URIs).
+//      (APIs & Services > Credentials > Authorized redirect URIs), and
+//      both gmail.send and gmail.readonly must be listed in Data Access.
+//      Readonly is needed because getProfile (account check + verify)
+//      is not allowed by gmail.send alone; without it Google returns
+//      403 Insufficient Permission on the callback.
 //   2. Open the URL, sign in as talonfisher66@gmail.com, consent to
 //      sending mail only. Google redirects here.
 //   3. This page shows the refresh token ONCE. Paste it into the Render
@@ -3169,7 +3173,7 @@ app.get('/api/admin/gmail-auth-url', requireAdminKey, async (req, res) => {
   res.json({
     authUrl: gmailSend.getGmailAuthUrl(state),
     redirectUri: gmailSend.gmailRedirectUri(),
-    scope: gmailSend.GMAIL_SEND_SCOPE,
+    scope: gmailSend.GMAIL_SCOPES.join(' '),
     account: gmailSend.gmailSenderAddress(),
     expiresInSeconds: 600,
     note: 'Open authUrl, sign in as ' + gmailSend.gmailSenderAddress() + ' and consent to sending mail only. The link is good for 10 minutes; the refresh token is shown once on the callback page. If Google shows an unverified-app warning for the new scope, use Advanced to proceed: it is Talon\'s own app.',
