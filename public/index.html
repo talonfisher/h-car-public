@@ -853,7 +853,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <tr><td>Skin temperature</td><td>Thermistor</td><td>Relative change only</td></tr>
 <tr><td>Movement / falls / sleep</td><td>Accelerometer + gyroscope</td><td>Worn, no skin contact needed</td></tr>
 <tr><td>ECG</td><td>Dry electrodes, finger + wrist</td><td>Specialised, user-triggered 30-second reading, not continuous on most watches</td></tr>
-<tr><td>Blood pressure, glucose, labs</td><td>External devices only</td><td>No watch measures these reliably today. H-CAR must import, not invent them.</td></tr>
+<tr><td>Blood pressure, glucose, labs</td><td>External devices only</td><td>No watch measures these reliably today. H-CAR must import, not invent them. Dexcom glucose support is coming soon (see the Dexcom card in Connected Devices below).</td></tr>
 </table></div>
 </div>
 
@@ -1282,6 +1282,18 @@ body.app-mode .bottom-nav{max-width:860px}
 <h3>Your Watch</h3>
 <div id="fitbit-section"><p>Loading Fitbit status...</p></div>
 <div id="garmin-section" style="margin-top:16px;"><p>Loading Garmin status...</p></div>
+</div>
+
+<div class="section-card" id="dexcom-card" style="border:2px solid var(--teal);">
+<p class="section-eyebrow">Coming Soon</p>
+<h3>Dexcom Glucose: the next signal H-CAR will watch</h3>
+<p><span class="status-badge status-learning">Coming soon, not live yet</span></p>
+<p style="margin-top:10px;">Glucose will be the seventh signal H-CAR watches, after resting heart rate, HRV, blood oxygen, breathing rate, sleep, and skin temperature. It is built for people with diabetes who already wear a Dexcom continuous glucose monitor.</p>
+<p style="margin-top:10px;"><strong>Supported sensors:</strong> Dexcom G6, G7, and G7 15-day. Readings are imported from the Dexcom cloud through the Dexcom API. You sign in with Dexcom, and H-CAR never sees your Dexcom password.</p>
+<p style="margin-top:10px;"><strong>What it will do when live:</strong> show your glucose trends, build a personal 28-day glucose baseline the same way H-CAR learns your heart rate baseline, and raise Watch and Act style flags for sustained changes from your own usual, in the same general wellness framing as the rest of H-CAR.</p>
+<p style="margin-top:10px;"><strong>About timing:</strong> Dexcom cloud data arrives about 1 hour late in the US and about 3 hours late elsewhere, so this is a trend view, not a live stream. Dexcom's own low and high glucose alerts stay the safety alerts to rely on.</p>
+<p style="margin-top:10px;"><strong>What it will not do:</strong> no insulin dosing advice, no diagnosis, no treatment decisions. H-CAR is not a medical device and does not replace a healthcare professional or Dexcom's own alerts.</p>
+<div id="dexcom-notify" style="margin-top:14px;"><p style="color:var(--muted);">Loading Dexcom status...</p></div>
 </div>
 
 <div class="section-card">
@@ -2477,6 +2489,9 @@ async function loadDashboard() {
     renderFitbit(fitbit);
     renderGarmin(garmin);
     renderDetector(det);
+    // Dexcom is coming soon and non-critical. Load it separately so a
+    // missing endpoint can never break the dashboard.
+    loadDexcomStatus();
     const days = await apiCall('/days?limit=7', 'GET');
     renderDays(days.days);
     renderCurrentVsUsual(days.days, det.baselines);
@@ -3817,6 +3832,44 @@ function renderGarmin(g) {
   html += '<p style="color:var(--muted);font-size:13px;">Garmin sends data automatically when your watch syncs. No manual sync needed.</p>' +
     '<button class="secondary" onclick="disconnectGarmin()">Disconnect Garmin</button>';
   el.innerHTML = html;
+}
+
+function renderDexcom(d) {
+  const el = document.getElementById('dexcom-notify');
+  if (!el) return;
+  if (d && d.interested) {
+    el.innerHTML = '<p><strong>You are on the list.</strong> We will let you know when Dexcom is ready.</p>';
+    return;
+  }
+  el.innerHTML = '<button onclick="notifyDexcomInterest()">Notify me when Dexcom is ready</button>' +
+    '<p style="color:var(--muted);font-size:13px;margin-top:8px;">We will only use this to tell you when Dexcom is ready.</p>';
+}
+
+async function loadDexcomStatus() {
+  const el = document.getElementById('dexcom-notify');
+  try {
+    const d = await apiCall('/dexcom/status', 'GET');
+    renderDexcom(d);
+  } catch (e) {
+    // Dexcom is coming soon and non-critical. Never let it break the
+    // dashboard. Still show the notify button so the request can be tried.
+    if (el) {
+      el.innerHTML = '<button onclick="notifyDexcomInterest()">Notify me when Dexcom is ready</button>' +
+        '<p style="color:var(--muted);font-size:13px;margin-top:8px;">We will only use this to tell you when Dexcom is ready.</p>';
+    }
+  }
+}
+
+async function notifyDexcomInterest() {
+  const el = document.getElementById('dexcom-notify');
+  try {
+    await apiCall('/dexcom/interest', 'POST', {});
+    const d = await apiCall('/dexcom/status', 'GET');
+    renderDexcom(d);
+  } catch (e) {
+    if (el) el.innerHTML = '<div class="error">Could not save your request: ' + e.message + '</div>' +
+      '<button onclick="notifyDexcomInterest()" style="margin-top:10px;">Try again</button>';
+  }
 }
 
 function renderDetector(det) {
