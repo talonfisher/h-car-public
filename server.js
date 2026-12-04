@@ -17,6 +17,7 @@ const googleHealth = require('./google-health');
 const gmailSend = require('./gmail-send');
 const geminiRelay = require('./gemini-relay');
 const garminHealth = require('./garmin-health');
+const dexcom = require('./dexcom');
 const alertEngine = require('./alert-engine');
 const retrospective = require('./retrospective');
 const smsReset = require('./sms-reset');
@@ -194,6 +195,15 @@ async function initDatabase() {
       connected_at TEXT,
       last_sync_at TEXT,
       last_sync_error TEXT,
+      FOREIGN KEY(user_id) REFERENCES users(id)
+    )`);
+
+    // Dexcom interest list (Coming soon). No glucose data is stored
+    // yet. One row per user; POST /api/dexcom/interest is idempotent.
+    // See dexcom.js and DEXCOM_SETUP.md for the live integration path.
+    await client.query(`CREATE TABLE IF NOT EXISTS dexcom_interest (
+      user_id INTEGER PRIMARY KEY,
+      created_at TEXT,
       FOREIGN KEY(user_id) REFERENCES users(id)
     )`);
 
@@ -609,7 +619,7 @@ function authenticateToken(req, res, next) {
 
 // Health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', app: 'H-CAR', version: '1.4.0', googleHealthConfigured: googleHealth.isConfigured(), garminConfigured: garminHealth.isConfigured(), database: 'postgres', smsConfigured: isSmsConfigured(), pushConfigured: isPushConfigured(), geminiConfigured: geminiRelay.isGeminiRelayConfigured() });
+  res.json({ status: 'ok', app: 'H-CAR', version: '1.4.0', googleHealthConfigured: googleHealth.isConfigured(), garminConfigured: garminHealth.isConfigured(), dexcomConfigured: dexcom.isConfigured(), database: 'postgres', smsConfigured: isSmsConfigured(), pushConfigured: isPushConfigured(), geminiConfigured: geminiRelay.isGeminiRelayConfigured() });
 });
 
 // Page visitor counter (public, no auth required)
@@ -2756,6 +2766,41 @@ app.post('/api/garmin/disconnect', authenticateToken, async (req, res) => {
   } catch (err) {
     console.error('Garmin disconnect error:', err);
     res.status(500).json({ error: 'Failed to disconnect Garmin' });
+  }
+});
+
+// Dexcom continuous glucose monitoring (Coming soon).
+// No live Dexcom connection exists yet. These endpoints only record
+// that a user wants to be told when Dexcom support is ready, and report
+// that status. See dexcom.js and DEXCOM_SETUP.md for the real
+// integration path. Glucose data is general wellness context only in
+// H-CAR, never insulin dosing advice, diagnosis, or treatment.
+app.get('/api/dexcom/status', authenticateToken, async (req, res) => {
+  try {
+    const row = await dbGet('SELECT user_id FROM dexcom_interest WHERE user_id = $1', [req.user.id]);
+    res.json({
+      comingSoon: true,
+      configured: dexcom.isConfigured(),
+      interested: !!row,
+    });
+  } catch (err) {
+    console.error('Dexcom status error:', err);
+    res.status(500).json({ error: 'Failed to get Dexcom status' });
+  }
+});
+
+app.post('/api/dexcom/interest', authenticateToken, async (req, res) => {
+  try {
+    await dbRun(
+      `INSERT INTO dexcom_interest (user_id, created_at)
+       VALUES ($1, $2)
+       ON CONFLICT (user_id) DO NOTHING`,
+      [req.user.id, new Date().toISOString()]
+    );
+    res.json({ message: 'Thanks. We will let you know when Dexcom is ready.', interested: true });
+  } catch (err) {
+    console.error('Dexcom interest error:', err);
+    res.status(500).json({ error: 'Failed to record Dexcom interest' });
   }
 });
 
