@@ -1492,7 +1492,7 @@ app.post('/api/alerts/send-test', authenticateToken, async (req, res) => {
       '',
       'This is a test message from H-CAR. ' + user.name + ' listed you as their emergency contact.',
       '',
-      'If H-CAR detects a serious, sustained change from ' + user.name + '\'s personal health baseline (an "Act" flag), you will get an email like this one. Smaller changes ("Watch" flags) are never sent to you.',
+      'If H-CAR notices a sustained change in ' + user.name + '\'s usual pattern over 3 days (an "Act" flag), you will get an email like this one. Smaller changes ("Watch" flags) are never sent to you.',
       '',
       'No action is needed. This was only a test.',
       '',
