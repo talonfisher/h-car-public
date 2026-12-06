@@ -248,7 +248,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <div id="landing" class="card hidden">
 <p class="eyebrow">General Wellness Tool</p>
 <h2>Create your free account</h2>
-<p>H-CAR is a smoke detector for your body. It learns your personal baseline from your Fitbit or Garmin and flags sustained changes over days. It names a change, never a cause.</p>
+<p>H-CAR learns your personal baseline from your Fitbit or Garmin and flags sustained changes over days. It names a change, never a cause.</p>
 <div class="price">Free<span>for 118 days</span></div>
 <p style="text-align:center;color:var(--muted);">Then $5/month. No card required now. Cancel anytime.</p>
 <ol style="text-align:left;max-width:420px;margin:16px auto 0;line-height:1.9;font-size:15px;">
@@ -338,7 +338,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <p style="margin-top:12px;text-align:center"><a href="#" onclick="showLoginForm(); return false;" style="color:var(--teal);text-decoration:underline;font-size:14px">Back to Sign In</a></p>
 </div>
 <h2 style="margin-top:28px;">What is H-CAR?</h2>
-<p>Like a smoke detector, H-CAR warns early, and only flags a change when several signals move together for days, so one bad night does not set it off. When it does flag a serious change, it makes sure someone who can act hears it. It watches quietly in the background, day after day, learning what is normal for you.</p>
+<p>H-CAR warns early, and only flags a change when several signals move together for days, so one bad night does not set it off. When it does flag a sustained change, it asks you first, and if you do not answer, it emails a person you chose so they can check in on you. It watches quietly in the background, day after day, learning what is normal for you.</p>
 <p style="margin-top:12px">H-CAR spends 28 days learning your baseline from your Fitbit, then watches for sustained changes across 6 signals: resting heart rate, HRV, blood oxygen, breathing rate, sleep, and skin temperature. A single bad night means nothing. H-CAR flags a change only when 3 or more signals move together for days in a row.</p>
 </div>
 
@@ -365,9 +365,9 @@ body.app-mode .bottom-nav{max-width:860px}
 
 <div id="learn-overview" class="learn-tab-content">
 <div class="learn-section">
-<h3>The Smoke Detector for Your Body</h3>
-<p>Your body has a normal. H-CAR helps you act when it shifts. It is a smoke detector for the body, not a diagnosis machine. It learns from heart rate, HRV, oxygen, temperature, breathing and sleep, and it names a change, never a cause.</p>
-<p style="margin-top:10px">The mission: be the smoke detector that warns in time. Three jobs: warn early, rarely cry wolf, and be heard by someone who can act.</p>
+<h3>Know Your Normal</h3>
+<p>Your body has a normal. H-CAR helps you act when it shifts. It is a general wellness tool, not a diagnosis machine. It learns from heart rate, HRV, oxygen, temperature, breathing and sleep, and it names a change, never a cause.</p>
+<p style="margin-top:10px">The mission: warn in time. Three jobs: warn early, rarely cry wolf, and be heard by someone who can act.</p>
 <p style="margin-top:10px">A single bad night means nothing. A single high heart rate means nothing. But when three or more signals move away from your baseline for days in a row, that is worth noticing. H-CAR notices it, so you can act.</p>
 <div class="stats-grid" style="margin-top:16px;">
 <div class="stat-card"><div class="stat-num">180</div><div class="stat-label">Days of example data showing how H-CAR learns your baseline</div></div>
@@ -425,7 +425,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <div class="stat-card"><div class="stat-num">0.6</div><div class="stat-label">Per person-year: after fixes (3 unexplained of 5 total)</div></div>
 <div class="stat-card"><div class="stat-num">1</div><div class="stat-label">Act kept: a genuine 5-day December stretch, HRV collapsed, temperature high</div></div>
 </div>
-<p style="margin-top:12px"><strong>What changed:</strong> (1) Watch is a log, not a page. It shows in a morning check-in (illness, alcohol, travel, hard work). Act is the only tier reaching another human. (2) A robust ruler: median + MAD, per-signal deviation capped around 4, minimum spread floor. (3) Evidence must match data present: thin-data days can log Watch but never reach Act; a re-flag within 14 days is the same episode. (4) Context files it as explained: step count plus check-in answers.</p>
+<p style="margin-top:12px"><strong>What changed:</strong> (1) Watch is a log, not a page. It shows in a morning check-in (illness, alcohol, travel, hard work). Act is the only tier reaching another human. (2) A robust ruler: median + MAD, per-signal deviation capped around 4, minimum spread floor. (3) Evidence must match data present: thin-data days can log Watch but never reach Act; a re-flag within 14 days is the same episode. (4) Context is recorded with each flag: your morning check-in answers are saved next to it so you can see what was happening. The detector does not score check-in answers and does not collect step counts, so a flag is never filed as explained automatically.</p>
 <p style="margin-top:10px"><strong>What we did not do:</strong> just raise thresholds. In simulation that collapsed half-strength detection from over 90% to single digits.</p>
 </div>
 </div>
@@ -435,9 +435,9 @@ body.app-mode .bottom-nav{max-width:860px}
 <h3>It Learns You, Not an Average</h3>
 <p>The core question H-CAR asks every day: did your numbers change more than the situation explains? Six steps:</p>
 <ol style="margin:10px 0 10px 20px;color:var(--muted);line-height:1.7;">
-<li><strong>Days 1-28 learn your normal.</strong> A 15-day baseline roughly tripled false alarms (about 1.1% vs 0.32%), so 28 days it is.</li>
-<li><strong>Anchor it, never rolling.</strong> A rolling 90-day baseline caught only 3.1% of slow declines at Act. An anchored baseline caught about 100%.</li>
-<li><strong>Context classifies, never rewrites the score.</strong> Scores are computed first. Then context (steps, check-in answers) can file a flag as explained. No check-in answer means Unknown, which escalates like Unexplained.</li>
+<li><strong>Days 1-28 learn your normal.</strong> A 15-day baseline roughly tripled false alarms in synthetic testing (about 1.1% vs 0.32%), so 28 days it is.</li>
+<li><strong>Anchor it, never rolling.</strong> In synthetic testing, a rolling 90-day baseline caught only 3.1% of slow declines at Act. An anchored baseline caught about 100%.</li>
+<li><strong>Context is recorded, never scored.</strong> Scores are computed first, from your six signals only. Your check-in answers are saved next to each flag so you can see the context, but they do not change the score.</li>
 <li><strong>Judge the unexplained remainder with a robust ruler.</strong> Six signals, each in its deterioration direction. Median plus MAD, deviation capped around 4, minimum spread floor so one wild night cannot drag the baseline around.</li>
 <li><strong>Two tiers, only Act is an alarm.</strong> Watch: 3 or more of 6 signals off, 2 consecutive days, silent log plus check-in. Act: 3 consecutive qualifying days, still worsening, at least one strong signal.</li>
 <li><strong>A human confirms any new normal.</strong> Automatic re-baselining was tested and rejected. If your normal genuinely changes, a person confirms it.</li>
@@ -447,7 +447,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <div class="learn-section">
 <h3>28 Days to Learn Your Baseline</h3>
 <p>When you first connect your Fitbit, H-CAR spends 28 days learning what is normal for you. It calculates your personal median and typical variation for each signal. This is your baseline.</p>
-<p style="margin-top:10px">During these 28 days, H-CAR raises no flags. It is still learning. After day 28, monitoring begins. Your baseline continues to update slowly over time, adapting as your normal changes. Overnight is when baseline speaks clearest.</p>
+<p style="margin-top:10px">During these 28 days, H-CAR raises no flags. It is still learning. After day 28, monitoring begins. Your baseline keeps growing on days with no sustained change, outside an episode lockout. Overnight is when baseline speaks clearest.</p>
 <div class="chart-container">
 <h4>Your Baseline: Normal Variation</h4>
 <svg viewBox="0 0 600 200" style="width:100%;height:auto;">
@@ -505,15 +505,15 @@ body.app-mode .bottom-nav{max-width:860px}
 
 <div class="learn-section">
 <h3>Privacy by Design</h3>
-<p>H-CAR uses edge-first processing. Your baseline is calculated on your device. Your raw Fitbit data stays on your phone when possible. Only flag summaries and daily heartbeats reach the server.</p>
+<p>Your daily summaries are stored on H-CAR's server, where your baseline is calculated and your history is kept so the app can show it and send alerts. Your data is never sold. You can delete your account and data at any time.</p>
 <p style="margin-top:10px">Your data is never sold. You can delete your account and data at any time.</p>
 </div>
 
 <div class="learn-section">
 <h3>The Six Rules</h3>
 <ul style="margin:10px 0 10px 20px;line-height:1.7;">
-<li><strong>Rule 1: Anchored baseline.</strong> 99.5-100% of slow declines caught, vs 50.1% (rolling 90-day) and 3.1% at Act.</li>
-<li><strong>Rule 2: Episode lockout.</strong> No learning during an episode plus 14 clean days after. Clean-days-only learning inflated false alerts to about 16%, rejected.</li>
+<li><strong>Rule 1: Anchored baseline.</strong> In synthetic testing, 99.5-100% of slow declines caught, vs 50.1% (rolling 90-day) and 3.1% at Act.</li>
+<li><strong>Rule 2: Episode lockout.</strong> No learning during an episode plus 14 clean days after. In synthetic testing, clean-days-only learning inflated false alerts to about 16%, so it was rejected.</li>
 <li><strong>Rule 3: Two tiers, one alarm.</strong> Synthetic healthy false alerts: 0.32% Watch, 0.002% Act. LifeSnaps first Watch rate: 1.35 per person-year.</li>
 <li><strong>Rule 4: Context-adjusted detection.</strong> Altitude 2,100 m: Watch alerts fell from 97.4% to 0.4% with context. Training block: 62.2% to 0.03%. (Simulation-tested design intent, not built in detector v2, which classifies after scoring.)</li>
 <li><strong>Rule 5: Human-confirmed re-baselining.</strong> No automatic new normal.</li>
@@ -526,13 +526,13 @@ body.app-mode .bottom-nav{max-width:860px}
 <ul style="margin:10px 0 10px 20px;line-height:1.7;">
 <li><strong>Level 1: Watch and check.</strong> Silent log. Two days drifting. Morning summary, check-in, rest, hydrate, log.</li>
 <li><strong>Level 2: Reach out.</strong> Message a trusted contact, share location, call a clinician with your data, show Medical ID and medications.</li>
-<li><strong>Level 3: Act now.</strong> One-tap emergency call, auto-alert care circle plus location, SOS screen, pre-set countdown only if enabled.</li>
+<li><strong>Level 3: Act now.</strong> You get 5 minutes to answer "Are you okay?" in the app. If you say you need help, or you do not answer, your emergency contact is emailed. If they do not confirm within 15 minutes, your secondary contact is emailed. H-CAR never calls 911 for you.</li>
 </ul>
 </div>
 
 <div class="learn-section" style="border-left:4px solid var(--red);">
 <h3>What H-CAR Cannot Detect</h3>
-<p>H-CAR cannot detect sudden cardiac arrest, stroke as it happens, any acute event unfolding in minutes, or any event with no preceding wearable-visible change (flagged at chance level in blind tests). It cannot determine any cause or diagnosis.</p>
+<p>H-CAR cannot detect sudden cardiac arrest, stroke as it happens, any acute event unfolding in minutes, or any event with no preceding wearable-visible change (flagged at chance level in synthetic blind tests). It cannot determine any cause or diagnosis.</p>
 <p style="margin-top:10px">The limit is structural: one score per day from daily summaries. H-CAR is built for slow sustained change over days. Quiet means no sustained drift was detected, never "nothing is wrong."</p>
 <p style="margin-top:10px"><strong>Do not wait for H-CAR. Call 911.</strong></p>
 </div>
@@ -546,9 +546,9 @@ body.app-mode .bottom-nav{max-width:860px}
 <div class="learn-section">
 <h3>Your Care Circle (You Choose Who Hears About It)</h3>
 <ul style="margin:10px 0 10px 20px;line-height:1.7;">
-<li><strong>Partner (e.g. Meagan):</strong> Level 2 and 3 alerts plus location on SOS. Sees alert text and location only on SOS, NOT daily sleep or activity history.</li>
-<li><strong>Emergency contact (family):</strong> Level 3 SOS only.</li>
-<li><strong>Clinician (optional):</strong> Weekly summary, no live alerts, reviewed before sending.</li>
+<li><strong>Partner (e.g. Meagan):</strong> gets the Act alert email if they are your emergency contact, with location only if you opted in. They see the alert details, NOT your daily sleep or activity history.</li>
+<li><strong>Emergency contact (family):</strong> gets the Act alert email only, after the 5-minute check-in goes unanswered. They do not see your daily data.</li>
+<li><strong>Clinician (optional):</strong> you can download a summary to share with them. No live alerts go to a clinician.</li>
 </ul>
 <p style="margin-top:10px">Care-circle membership only with explicit, revocable consent. Nothing on this page sends anything; alerts are configured by you.</p>
 </div>
@@ -583,7 +583,7 @@ body.app-mode .bottom-nav{max-width:860px}
 
 <div class="learn-section">
 <h3>Scenario 5: Low Oxygen + Breathing Change (Act)</h3>
-<p>RHR 96 (+32), HRV 18 (-62%), SpO2 91% (rechecked twice), temp +0.6, breathing 23/min, resting now (not exercise-related). Options: call emergency services, alert care circle with live location, sit and slow breathing, re-check SpO2 in 60 seconds.</p>
+<p>RHR 96 (+32), HRV 18 (-62%), SpO2 91% (rechecked twice), temp +0.6, breathing 23/min, resting now (not exercise-related). Options: call emergency services, message your emergency contact, sit and slow breathing, re-check SpO2 in 60 seconds.</p>
 </div>
 
 <div class="learn-section">
@@ -596,7 +596,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <div id="learn-baseline" class="learn-tab-content hidden">
 <div class="learn-section">
 <h3>180 Days of Learning You, Not an Average Person</h3>
-<p>H-CAR builds your personal statistical profile: median plus typical range per signal, by time of day. After your initial 28-day baseline, it becomes a rolling 28-day window that updates as you add more data. Learning pauses during a deviation so your baseline stays clean.</p>
+<p>H-CAR builds your personal statistical profile: median plus typical range per signal, by time of day. After your initial 28-day baseline, it keeps growing on days with no sustained change, outside an episode lockout. Learning pauses during a deviation and for 14 days after, so your baseline stays clean.</p>
 <div class="chart-container">
 <h4>180-Day Resting Heart Rate</h4>
 <svg viewBox="0 0 600 220" style="width:100%;height:auto;">
@@ -647,7 +647,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <tr><td>Fixed 28-day</td><td>~100%</td><td>0.95%</td></tr>
 <tr><td>Rolling 90-day</td><td>50.1% / 3.1% Act</td><td>0.27%</td></tr>
 </table></div>
-<p style="margin-top:12px">Anchored plus episode lockout: 99.8% Watch, about 100% Act, median 64/48 days early, 0.32%/about 0% false alerts (Study 4).</p>
+<p style="margin-top:12px">In synthetic testing (Study 4), anchored plus episode lockout: 99.8% Watch, about 100% Act, median 64/48 days early, 0.32%/about 0% false alerts.</p>
 <p style="margin-top:10px"><strong>Caveat:</strong> simulation never legitimately changed a person's true normal outside designed scenarios, which flatters the anchored baseline.</p>
 </div>
 </div>
@@ -663,7 +663,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <p><strong>Rule:</strong> 3 or more of 6 signals directionally off baseline, plus a combined-deviation threshold, for 2 consecutive days. Uses median + MAD, deviation capped around 4, spread floor.</p>
 <ul style="margin:10px 0 10px 20px;line-height:1.7;">
 <li>No buzz, no page. It appears in a morning check-in.</li>
-<li>A check-in answer plus step count can file it as explained.</li>
+<li>A check-in answer is saved next to it so you can see the context. The detector does not score check-in answers and does not collect step counts.</li>
 <li>Thin-data days can log Watch but never reach Act.</li>
 <li>A re-flag within 14 days is the same episode.</li>
 <li>LifeSnaps: 1.35 down to 0.6 unexplained per person-year after fixes.</li>
@@ -698,7 +698,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <h3>How Detection Works, in Plain English</h3>
 <ol style="margin:10px 0 10px 20px;line-height:1.7;color:var(--muted);">
 <li>Compare each signal to your personal band.</li>
-<li>Smooth with a 3-day rolling average.</li>
+<li>Score each signal against your baseline, using a robust median and spread.</li>
 <li>Count how many signals agree.</li>
 <li>Grade by duration and distance from baseline.</li>
 <li>Freeze baseline updates during a deviation.</li>
@@ -719,7 +719,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <tr><th>Layer</th><th>What</th><th>Status</th></tr>
 <tr><td>1. Daily detector (v2)</td><td>One score per day</td><td>Built, blind-tested on synthetic data</td></tr>
 <tr><td>2. Context layer</td><td>Per-episode classification</td><td>Partly built (exertion tagging in detector; full classification specified for next build)</td></tr>
-<tr><td>3. Device safety layer</td><td>Fall, irregular rhythm, SOS (minutes)</td><td>Smartwatch safety features (fall detection, rhythm alerts)</td></tr>
+<tr><td>3. Device safety layer</td><td>Fall, irregular rhythm, SOS (minutes), on your watch only</td><td>Your watch's own safety features (fall detection, rhythm alerts). H-CAR does not trigger them and does not receive their alerts.</td></tr>
 </table></div>
 </div>
 
@@ -742,14 +742,14 @@ body.app-mode .bottom-nav{max-width:860px}
 </div>
 
 <div class="learn-section">
-<h3>Sensitivity Modes</h3>
-<p>H-CAR uses one tested detection method, validated in a blind trial on 12,000 synthetic people. The settings are locked to ensure consistent, reliable results.</p>
+<h3>One Detection Method</h3>
+<p>H-CAR uses one detection method, validated in a blind trial on 12,000 synthetic people. There are no sensitivity settings to change, so every user is measured the same way.</p>
 </div>
 
 <div class="learn-section">
 <h3>Missing-Data Policy</h3>
 <p>No imputation. Too few signals means a gap day (not healthy), which breaks a Watch run. Thin days can log Watch but never trigger Act. Intermittent SpO2 contributes only when valid. Silence is a gap, never an all-clear.</p>
-<p style="margin-top:10px">Edge-first: the server gets only episode summaries, gap counts, and a daily heartbeat. A missed heartbeat means a gap. A short baseline extends the learning window by the shortfall.</p>
+<p style="margin-top:10px">Your daily summaries are stored on the server so the app can calculate your baseline and show your history. A missed sync means a gap day. A short baseline extends the learning window by the shortfall.</p>
 <p style="margin-top:10px"><strong>Honest limit:</strong> the blind-trial generator had no missing-data patterns, so the policy carries no synthetic detection numbers. It is first tested in the 40-person trial.</p>
 </div>
 
@@ -761,6 +761,7 @@ body.app-mode .bottom-nav{max-width:860px}
 
 <div class="learn-section">
 <h3>Layer 3: Device Safety Features</h3>
+<p>These are your watch's own safety features, not H-CAR's. H-CAR does not trigger them, and it does not receive fall or rhythm alerts from your watch.</p>
 <ul style="margin:10px 0 10px 20px;line-height:1.7;">
 <li>Fall and rhythm accepted only from the watch platform's own cleared or validated features.</li>
 <li>No SOS from a single rhythm notification (at most a prompt to sit down and repeat the device's guided reading).</li>
@@ -773,7 +774,7 @@ body.app-mode .bottom-nav{max-width:860px}
 
 <div class="learn-section">
 <h3>Allowed and Not Allowed Claims</h3>
-<p><strong>Allowed:</strong> Balanced (detector v2) passed all four pre-set gates of the blind validation trial on fresh seed, 12,000 synthetic people, with the confounder weakness (about 29% reaching Act) reported plainly.</p>
+<p><strong>Allowed:</strong> Detector v2 passed all four pre-set gates of the blind validation trial on fresh seed, 12,000 synthetic people, with the confounder weakness (about 29% reaching Act) reported plainly.</p>
 <p style="margin-top:10px">H-CAR does not diagnose disease, predict heart attacks, or replace a healthcare professional. It names a change in your numbers, never a cause.</p>
 </div>
 
@@ -786,7 +787,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <li>Data access and signal quality per platform.</li>
 <li>On-device vs cloud split and battery cost.</li>
 <li>Regulatory boundary in Canada and the US, and clinical adjudication pathway.</li>
-<li>Gentle/Sensitive validation and naming a fall/rhythm platform.</li>
+<li>Whether to validate and name a fall/rhythm platform.</li>
 </ol>
 </div>
 </div>
@@ -813,7 +814,7 @@ body.app-mode .bottom-nav{max-width:860px}
 
 <div class="learn-section">
 <h3>Days 150-167: Stable Baseline Period</h3>
-<p>All signals inside personal bands. Your baseline updates as you add more clean data, using a rolling 28-day window after the initial baseline period.</p>
+<p>All signals inside personal bands. Your baseline grows as you add more clean data, outside an episode lockout. It is anchored at your first 28 days, not a rolling window.</p>
 </div>
 
 <div class="learn-section">
@@ -931,7 +932,7 @@ body.app-mode .bottom-nav{max-width:860px}
 
 <div class="learn-section">
 <h3>Algorithms and Limitations</h3>
-<p><strong>Method:</strong> anchored all-history baseline after 28-day learning, median + MAD, cap around 4, spread floor. Episode lockout plus 14-day merging. Scores first, then context classification. Exertion tagging built; altitude/training pre-correction is design intent, not built. Unknown escalates as unexplained. Missing data never imputed; thin days can log Watch, never Act. Watch is a silent log; Act is the only human alert, after a direct contact attempt. Human-confirmed re-baselining only.</p>
+<p><strong>Method:</strong> anchored baseline from the 28-day learning period, median + MAD, cap around 4, spread floor. Episode lockout plus 14-day merging. Scores first, from the six signals only; check-in answers are recorded next to flags but do not change the score. Exertion tagging built; altitude/training pre-correction is design intent, not built. Missing data never imputed; thin days can log Watch, never Act. Watch is a silent log; Act is the only human alert, after a direct contact attempt. Human-confirmed re-baselining only.</p>
 <p style="margin-top:10px"><strong>Limitations:</strong> PPG is noisy with motion, tattoos, cold, or loose fit. HRV varies by device algorithm, not comparable across brands. Watch sleep staging is approximate. Correlation is not cause. H-CAR is a general wellness tool, not a medical device. LifeSnaps replay (52 people, 5.2 person-years) measured false alarms only. Rare or serious conditions may produce no wearable signal. A "stable" reading never rules out illness.</p>
 </div>
 
@@ -939,9 +940,9 @@ body.app-mode .bottom-nav{max-width:860px}
 <h3>System Architecture (4 Stages)</h3>
 <ol style="margin:10px 0 10px 20px;line-height:1.7;color:var(--muted);">
 <li><strong>Sense:</strong> existing watch or future pod (PPG, IMU, temp, ECG spot-checks, plus symptom logs).</li>
-<li><strong>Phone, on-device first:</strong> cleaning, quality flags, baseline model, deviation detection. Raw data stays local by default.</li>
+<li><strong>Server:</strong> your daily summaries are stored on H-CAR's server, where the baseline model and deviation detection run. Your data is never sold.</li>
 <li><strong>Explain:</strong> what changed, when, contributing signals, confidence. Assistant grounded in those numbers.</li>
-<li><strong>Act and share, only with consent:</strong> options from self-check to trusted contact to clinician to emergency, report export, care-circle alerts. Optional encrypted cloud sync for backup and multi-device, never required for core detection.</li>
+<li><strong>Act and share, only with consent:</strong> options from self-check to trusted contact to clinician to emergency, report export, care-circle alerts. Alerts go to people you choose, by email.</li>
 </ol>
 </div>
 </div>
@@ -962,7 +963,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <tr><td>Original detector on LifeSnaps</td><td>7 episodes, 1.35/person-year</td><td>1 episode, about 1 per 5 person-years</td></tr>
 <tr><td>Fixed detector</td><td>5 episodes to 3 unexplained, 0.6/person-year</td><td>1 preserved (genuine)</td></tr>
 </table></div>
-<p style="margin-top:12px">In a 100-person trial, H-CAR would expect about 54 Watch flags and about 8 Act flags per year based on validation testing.</p>
+<p style="margin-top:12px">In a 100-person trial, H-CAR would expect about 54 Watch flags and about 8 Act flags per year, based on the LifeSnaps real-data replay above.</p>
 <p style="margin-top:10px"><strong>Why flags were not random:</strong> 6 of 7 were real multi-day excursions in healthy people, clustered June/July and December (exertion, hard training, bad sleep, illness season). On day two, "two rough days" and "the start of something" look identical, hence the behavioural fix.</p>
 </div>
 
@@ -985,14 +986,14 @@ body.app-mode .bottom-nav{max-width:860px}
 <h3>Blind Validation Trial, Detector v2, 14 Nov 2026: PASS</h3>
 <p>All four pre-set gates passed. Fresh synthetic arm, new seed 20261114, 12,000 synthetic people, detector v2 unmodified. Protocol pre-registered and timestamped before any new-seed run.</p>
 <div class="stats-grid">
-<div class="stat-card"><div class="stat-num">99.37%</div><div class="stat-label">Fast declines caught at Watch</div></div>
-<div class="stat-card"><div class="stat-num">87.7%</div><div class="stat-label">Fast declines caught at Act</div></div>
-<div class="stat-card"><div class="stat-num">100%</div><div class="stat-label">Slow declines caught at Watch</div></div>
-<div class="stat-card"><div class="stat-num">99.97%</div><div class="stat-label">Slow declines caught at Act</div></div>
-<div class="stat-card"><div class="stat-num">8 days</div><div class="stat-label">Median lead time for fast declines</div></div>
-<div class="stat-card"><div class="stat-num">60 days</div><div class="stat-label">Median lead time for slow declines</div></div>
-<div class="stat-card"><div class="stat-num">3</div><div class="stat-label">False Watch flags in 3,000 healthy person-years</div></div>
-<div class="stat-card"><div class="stat-num">0</div><div class="stat-label">False Act flags in 3,000 healthy person-years</div></div>
+<div class="stat-card"><div class="stat-num">99.37%</div><div class="stat-label">Fast declines caught at Watch (synthetic)</div></div>
+<div class="stat-card"><div class="stat-num">87.7%</div><div class="stat-label">Fast declines caught at Act (synthetic)</div></div>
+<div class="stat-card"><div class="stat-num">100%</div><div class="stat-label">Slow declines caught at Watch (synthetic)</div></div>
+<div class="stat-card"><div class="stat-num">99.97%</div><div class="stat-label">Slow declines caught at Act (synthetic)</div></div>
+<div class="stat-card"><div class="stat-num">8 days</div><div class="stat-label">Median lead time for fast declines (synthetic)</div></div>
+<div class="stat-card"><div class="stat-num">60 days</div><div class="stat-label">Median lead time for slow declines (synthetic)</div></div>
+<div class="stat-card"><div class="stat-num">3</div><div class="stat-label">False Watch flags in 3,000 healthy person-years (synthetic)</div></div>
+<div class="stat-card"><div class="stat-num">0</div><div class="stat-label">False Act flags in 3,000 healthy person-years (synthetic)</div></div>
 </div>
 <p style="margin-top:12px"><strong>Confounder bump:</strong> 28.6% reached Act (known weakness, reported descriptively, no pass/fail attached). Replication: every measure within about one point of the 20261110 guardrail run.</p>
 <p style="font-size:13px;color:var(--muted);margin-top:12px;">Synthetic results prove the machinery works as designed, not that it works on real bodies. Not clinical validation. The 40-person trial remains the test for real-world detection.</p>
@@ -1017,10 +1018,10 @@ body.app-mode .bottom-nav{max-width:860px}
 <div class="learn-section">
 <h3>Studies 1-4 (Summary)</h3>
 <ul style="margin:10px 0 10px 20px;line-height:1.7;">
-<li><strong>Study 1 (400 people, 150 days):</strong> strong drift 100/100 flagged, median 7 days early; half-strength 41/100; no-drift event 1/100 (chance); illness/training 88/100 by loose rule (specificity problem motivating two tiers plus context).</li>
-<li><strong>Study 2 (1,000,000 people, 150 days):</strong> strong drift 99.1% Watch / 92.5% Act; half-strength 41.0%/9.0%; silent events 0.31%/about 0%; illness 88.7%/36.1%; healthy false alerts 0.32%/0.002%. Honest note: the first scaled run collapsed to about 15% detection because synthetic drift leaked into the baseline window, caught via disagreement with Study 1, fixed and re-run.</li>
-<li><strong>Study 3 (600,000 people, full year):</strong> healthy false alerts: expanding baseline 0.24%, fixed 28-day 0.95%, rolling 90-day 0.27%. Rolling failed slow declines 50.1%/3.1%. 15-day baseline roughly tripled false alarms (about 1.1% vs 0.32%).</li>
-<li><strong>Study 4 (40,000/group, full year):</strong> anchored plus lockout: slow declines 99.8% Watch / about 100% Act (median 64/48 days early), fast drift 99.1%/92.4%, healthy false alerts 0.32%/about 0%. Failed attempt kept on record: clean-days-only learning inflated false alerts to about 16%.</li>
+<li><strong>Study 1 (400 synthetic people, 150 days):</strong> strong drift 100/100 flagged, median 7 days early; half-strength 41/100; no-drift event 1/100 (chance); illness/training 88/100 by loose rule (specificity problem motivating two tiers plus context).</li>
+<li><strong>Study 2 (1,000,000 synthetic people, 150 days):</strong> strong drift 99.1% Watch / 92.5% Act; half-strength 41.0%/9.0%; silent events 0.31%/about 0%; illness 88.7%/36.1%; healthy false alerts 0.32%/0.002%. Honest note: the first scaled run collapsed to about 15% detection because synthetic drift leaked into the baseline window, caught via disagreement with Study 1, fixed and re-run.</li>
+<li><strong>Study 3 (600,000 synthetic people, full year):</strong> healthy false alerts: expanding baseline 0.24%, fixed 28-day 0.95%, rolling 90-day 0.27%. Rolling failed slow declines 50.1%/3.1%. 15-day baseline roughly tripled false alarms (about 1.1% vs 0.32%).</li>
+<li><strong>Study 4 (40,000 synthetic people per group, full year):</strong> anchored plus lockout: slow declines 99.8% Watch / about 100% Act (median 64/48 days early), fast drift 99.1%/92.4%, healthy false alerts 0.32%/about 0%. Failed attempt kept on record: clean-days-only learning inflated false alerts to about 16%.</li>
 </ul>
 </div>
 
@@ -1044,10 +1045,10 @@ body.app-mode .bottom-nav{max-width:860px}
 <div class="learn-section">
 <h3>Permissions</h3>
 <ul style="margin:10px 0 10px 20px;line-height:1.7;">
-<li><strong>Heart and oxygen data:</strong> on-device comparison (on).</li>
-<li><strong>Sleep and activity:</strong> on-device (on).</li>
+<li><strong>Heart and oxygen data:</strong> compared on the server against your baseline.</li>
+<li><strong>Sleep and activity:</strong> stored on the server with your daily summaries.</li>
 <li><strong>Location:</strong> only shared with your emergency contact if you opt in and an Act flag fires. Never tracked continuously.</li>
-<li><strong>Cloud sync:</strong> off by default.</li>
+<li><strong>Cloud sync:</strong> on. Your watch data syncs daily to the server so the app can work. There is no offline-only mode.</li>
 <li><strong>Research sharing:</strong> off, separate optional consent, never bundled.</li>
 </ul>
 <p style="margin-top:10px">Pause tracking, revoke any permission, or delete baseline plus history in one place. Deletion is a design commitment: in production it must delete server copies too, with confirmation.</p>
@@ -1177,15 +1178,15 @@ body.app-mode .bottom-nav{max-width:860px}
 
 <!-- "Are you okay?" check-in. Shown when an Act flag fires. The user has
 5 minutes to answer. "Yes, I'm fine" cancels the alert. "No, I need help"
-(or silence) alerts the emergency contact by email or text. -->
+(or silence) alerts the emergency contact by email. -->
 <div id="are-you-ok-modal" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="are-you-ok-title">
 <div class="modal-box">
 <h2 id="are-you-ok-title">Are you okay?</h2>
-<p>H-CAR detected a serious change from your baseline. If you are fine, tap "Yes, I'm fine" and no one will be alerted.</p>
+<p>H-CAR noticed a sustained change from your baseline. If you are fine, tap "Yes, I'm fine" and no one will be alerted.</p>
 <p id="are-you-ok-vitals" style="font-size:14px;color:var(--muted);"></p>
 <p style="font-size:14px;">If you do not answer in</p>
 <div class="modal-countdown" id="are-you-ok-timer">5:00</div>
-<p style="font-size:14px;">your emergency contact will be alerted using the email or phone number you gave in Profile.</p>
+<p style="font-size:14px;">your emergency contact will be alerted by email.</p>
 <button id="btn-ok-fine" onclick="respondToAlert('fine')" style="background:var(--teal);">Yes, I'm fine</button>
 <button id="btn-need-help" class="btn-danger" onclick="respondToAlert('need_help')">No, I need help</button>
 <p style="font-size:13px;">Tapping "No, I need help" alerts your contact right away. It does not wait for the 5 minutes.</p>
@@ -1246,11 +1247,12 @@ body.app-mode .bottom-nav{max-width:860px}
 
 <div id="onboarding-checklist" class="section-card hidden" style="border:2px solid var(--teal);">
 <p class="section-eyebrow">Get Started</p>
-<h3>Your first 3 steps</h3>
+<h3>Your first steps</h3>
 <ol style="margin:10px 0;padding-left:20px;line-height:2;">
 <li><strong>Connect your watch</strong> (Fitbit or Garmin) using a button below.</li>
 <li><strong>Wear it tonight</strong>, including while you sleep.</li>
 <li><strong>Check back tomorrow</strong> for your first data. Your baseline builds over 28 days.</li>
+<li><strong>Add an emergency contact</strong> in Profile, so someone you trust is alerted if a sustained change is found.</li>
 </ol>
 <div style="display:flex;gap:10px;flex-wrap:wrap;">
 <button onclick="connectFitbit()">Connect with Google Health (Fitbit)</button>
@@ -1383,7 +1385,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <div class="section-card">
 <p class="section-eyebrow">Baseline</p>
 <h3>How your baseline works</h3>
-<p>H-CAR spends 28 days learning what is normal for you, then watches for sustained changes. Monitoring starts on day 29. Your baseline is anchored, it does not drift with slow changes, so a gradual decline is still caught.</p>
+<p>H-CAR spends 28 days learning what is normal for you, then watches for sustained changes. Monitoring starts on day 29. Your baseline is built from your first 28 days. After that it grows only on days with no sustained change.</p>
 <p style="margin-top:10px">A single bad night means nothing. H-CAR flags a change only when 3 or more signals move together for days in a row.</p>
 </div>
 </div>
@@ -1543,13 +1545,13 @@ body.app-mode .bottom-nav{max-width:860px}
 <div id="ec-locked-note" class="section-card hidden">
 <p class="section-eyebrow">Safety</p>
 <h3>Emergency Contact</h3>
-<p style="color:var(--muted);font-size:14px;">Connect a watch first, Fitbit or Garmin, then add an emergency contact here. When H-CAR detects a serious change, this is the person who gets alerted.</p>
+<p style="color:var(--muted);font-size:14px;">Connect a watch first, Fitbit or Garmin, then add an emergency contact here. When H-CAR detects a sustained change, this is the person who gets alerted.</p>
 <button onclick="connectFitbit()">Connect with Google Health</button>
 </div>
 <div id="emergency-contact-card" class="section-card">
 <p class="section-eyebrow">Safety</p>
 <h3>Emergency Contact</h3>
-<p style="color:var(--muted);font-size:14px;">When H-CAR detects a serious change (Act flag), you get 5 minutes to answer "Are you okay?" in the app. If you say you need help, or you do not answer in 5 minutes, this person is alerted using the email or phone number you gave below. If you gave both, they get both. They must tap the link in the message, or reply YES to the text, to confirm they got it. If they do not confirm within 15 minutes, your secondary contact below is alerted, if you added one. If you did not add a secondary contact, no one else is alerted. Smaller changes (Watch flags) are never sent to anyone, only Act reaches another human.</p>
+<p style="color:var(--muted);font-size:14px;">When H-CAR detects a sustained change (Act flag), you get 5 minutes to answer "Are you okay?" in the app. If you say you need help, or you do not answer in 5 minutes, this person is alerted by email. Text alerts are not set up yet, so email is the only channel for now. They must tap the link in the email to confirm they got it. If they do not confirm within 15 minutes, your secondary contact below is alerted, if you added one. If you did not add a secondary contact, no one else is alerted. Smaller changes (Watch flags) are never sent to anyone, only Act reaches another human.</p>
 <div id="emergency-contact-msg"></div>
 <label class="field-label" for="ec-name">Primary contact name</label>
 <input type="text" id="ec-name" placeholder="For example, Jane Doe" autocomplete="name">
@@ -1557,7 +1559,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <input type="text" id="ec-relationship" placeholder="For example, Wife" autocomplete="off">
 <label class="field-label" for="ec-email">Email address</label>
 <input type="email" id="ec-email" placeholder="Contact email address" autocomplete="email">
-<label class="field-label" for="ec-phone">Phone (for text alerts)</label>
+<label class="field-label" for="ec-phone">Phone (text alerts are not set up yet)</label>
 <input type="text" id="ec-phone" placeholder="Contact phone" inputmode="tel" autocomplete="tel">
 <h4 style="margin:20px 0 8px 0;font-size:15px;">Secondary Contact (backup)</h4>
 <p style="color:var(--muted);font-size:13px;margin:0 0 10px 0;">Alerted only if your primary contact does not confirm receipt within 15 minutes.</p>
@@ -1586,7 +1588,7 @@ body.app-mode .bottom-nav{max-width:860px}
 <h4 style="margin:0 0 8px 0;font-size:15px;">Emergency Location Sharing</h4>
 <div style="display:flex;align-items:flex-start;gap:10px;">
 <input type="checkbox" id="location-sharing-checkbox" onchange="toggleLocationSharing()" style="margin-top:0;width:24px;height:24px;cursor:pointer;flex-shrink:0;">
-<span style="font-size:14px;line-height:1.5;cursor:pointer;" onclick="document.getElementById('location-sharing-checkbox').click();">Share my location with my emergency contact if H-CAR detects a serious change</span>
+<span style="font-size:14px;line-height:1.5;cursor:pointer;" onclick="document.getElementById('location-sharing-checkbox').click();">Share my location with my emergency contact if H-CAR detects a sustained change</span>
 </div>
 <div id="location-confirm" class="hidden" style="margin:12px 0 0 28px;padding:12px;background:var(--amber-bg);border:1px solid var(--amber);border-radius:8px;">
 <p style="margin:0 0 10px 0;font-size:14px;color:var(--amber-ink);"><strong>Turn off location sharing?</strong> This will delete your saved location. Your emergency contact will not receive your location if an Act flag fires.</p>
@@ -1604,11 +1606,11 @@ body.app-mode .bottom-nav{max-width:860px}
 <div class="section-card">
 <p class="section-eyebrow">Family</p>
 <h3>Family Dashboard</h3>
-<p style="color:var(--muted);font-size:14px;">Two things happen here. Below, you see the status of family members who share theirs with you. If you invite someone below, you share your status with them: they will see your green, yellow or red dot, not your detailed health data. Green means all good, yellow means a change was detected, red means a serious change, grey means they are still learning their baseline or there is no recent data.</p>
+<p style="color:var(--muted);font-size:14px;">Two things happen here. Below, you see the status of family members who share theirs with you. If you invite someone below, you share your status with them: they will see your green, yellow or red dot, not your detailed health data. Green means all good, yellow means a change was detected, red means a sustained change was found (Act), grey means they are still learning their baseline or there is no recent data.</p>
 <div style="display:flex;gap:16px;flex-wrap:wrap;margin:0 0 16px 0;font-size:13px;">
 <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:var(--green);display:inline-block;"></span>All good</span>
 <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:var(--amber);display:inline-block;"></span>Change detected</span>
-<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:var(--red);display:inline-block;"></span>Serious change</span>
+<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:var(--red);display:inline-block;"></span>Sustained change (Act)</span>
 <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:50%;background:var(--muted);display:inline-block;"></span>Learning baseline or no recent data</span>
 </div>
 
@@ -3683,7 +3685,7 @@ function renderFamilyList(family) {
         break;
       case 'act':
         dotColor = 'var(--red)';
-        statusText = 'Act - serious change';
+        statusText = 'Act - sustained change';
         break;
       case 'learning':
         dotColor = 'var(--muted)';
@@ -4006,7 +4008,7 @@ function renderDetector(det) {
 
       if (det.status === 'act_active') {
         pci = 75 + pciJitter('act:' + flagKey);
-        status = 'Serious change';
+        status = 'Sustained change';
         scoreClass = 'pci-score alert';
       } else if (det.status === 'watch_active') {
         pci = 55 + pciJitter('watch:' + flagKey);
