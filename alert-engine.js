@@ -156,7 +156,7 @@ function buildAlertMessages(args) {
     lines.push('You are listed as the emergency contact for ' + userName + ' on H-CAR.');
   }
   lines.push('');
-  lines.push('H-CAR detected a serious, sustained change from ' + userName + '\'s personal health baseline (an "Act" flag).');
+  lines.push('H-CAR noticed a sustained change in ' + userName + '\'s usual pattern over 3 days (an "Act" flag). ' + userName + ' did not answer the check-in, or said they need help. H-CAR does not diagnose and does not call 911.');
   lines.push('');
   lines.push('  Change detected: ' + (alert.trigger_date || new Date().toISOString().slice(0, 10)));
   if (alert.episode_start && alert.episode_end) {
@@ -175,14 +175,15 @@ function buildAlertMessages(args) {
   lines.push('');
   lines.push('What this means: ' + userName + '\'s wearable data has moved away from their usual pattern for several days in a row. H-CAR names a change, never a cause. It does not diagnose anything, and it does not monitor in real time.');
   lines.push('');
-  lines.push('What to do: check in with ' + userName + ' right away. If they feel unwell, or you cannot reach them and you are worried, call your local emergency number. Do not wait for the app.');
+  lines.push('What to do: try to reach ' + userName + ' right away. If you are concerned and cannot reach them, or you believe ' + userName + ' needs urgent help, call 911. Do not wait for the app.');
   lines.push('');
   lines.push('This is an automated message from H-CAR (https://h-car.onrender.com). Please do not reply to this email.');
 
   // SMS must stay short. Keep it under 1500 characters.
-  let sms = testTag + 'H-CAR ALERT: ' + userName + ' has a serious health baseline change. ';
+  let sms = testTag + 'H-CAR: sustained change in ' + userName + '\'s usual pattern over 3 days. ';
   sms += 'Latest: ' + vitalsSummary + '. ';
   if (location) sms += 'Last location: ' + location.address + ' (' + location.mapsUrl + '). ';
+  sms += 'H-CAR does not diagnose and does not call 911. ';
   sms += 'Reply YES if you got this, or tap: ' + ackUrl;
   if (sms.length > 1500) sms = sms.slice(0, 1497) + '...';
 

@@ -3955,7 +3955,7 @@ app.get('/api/report', authenticateToken, async (req, res) => {
     lines.push('IMPORTANT: This report is prepared for discussion with a healthcare professional.');
     lines.push('H-CAR is a general wellness tool, not a medical device. It does not diagnose,');
     lines.push('treat, or monitor any disease or condition. It names changes in wearable data,');
-    lines.push('never causes. All interpretations should be made by a qualified clinician.');
+    lines.push('never a cause. All interpretations should be made by a qualified clinician.');
     lines.push('');
     lines.push('BASELINE VALUES (Personal Normal)');
     lines.push('----------------------------------');
