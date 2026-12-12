@@ -3154,8 +3154,9 @@ app.get('/api/admin/smtp-status', requireAdminKey, async (req, res) => {
     }
   }
   // Gmail API (primary sender) diagnostic, same endpoint so all email
-  // health lives in one place. getProfile sends no email and returns no
-  // tokens. When the Gmail API is configured, `sender` is 'gmail-api'.
+  // health lives in one place. The check refreshes the access token,
+  // sends no email and returns no tokens. When the Gmail API is
+  // configured, `sender` is 'gmail-api'.
   const gmailApi = {
     configured: gmailSend.isGmailApiConfigured(),
     sender: gmailSend.gmailSenderAddress(),
@@ -3195,10 +3196,8 @@ app.get('/api/admin/smtp-status', requireAdminKey, async (req, res) => {
 //      Before this works, the redirect URI below must be added to the
 //      "H-CAR Web Client" OAuth client in Google Cloud Console
 //      (APIs & Services > Credentials > Authorized redirect URIs), and
-//      both gmail.send and gmail.readonly must be listed in Data Access.
-//      Readonly is needed because getProfile (account check + verify)
-//      is not allowed by gmail.send alone; without it Google returns
-//      403 Insufficient Permission on the callback.
+//      gmail.send must be listed in Data Access. It is the only Gmail
+//      scope requested; gmail.readonly was dropped 2026-12-11.
 //   2. Open the URL, sign in as talonfisher66@gmail.com, consent to
 //      sending mail only. Google redirects here.
 //   3. This page shows the refresh token ONCE. Paste it into the Render
@@ -3246,12 +3245,12 @@ app.get('/api/admin/gmail-auth-callback', async (req, res) => {
     if (!tokens.refresh_token) {
       return res.status(400).send(page('No refresh token issued', '<p>Google did not return a refresh token. This happens when consent was already granted without offline access. Request a fresh link and make sure the consent screen is shown again (the URL forces it).</p>'));
     }
-    // Confirm the account is the H-CAR sender account before showing
-    // anything. A wrong account here would send H-CAR mail as someone else.
-    const profile = await gmailSend.getGmailProfile(tokens);
+    // Confirm the consent actually granted gmail.send before showing
+    // anything. The single-use admin state link ties this consent to
+    // the operator; no profile scope is requested.
     const expected = gmailSend.gmailSenderAddress();
-    if ((profile.emailAddress || '').toLowerCase() !== expected.toLowerCase()) {
-      return res.status(400).send(page('Wrong Google account', '<p>This setup is for ' + expected + ', but the account that just consented is ' + String(profile.emailAddress || 'unknown').replace(/</g, '&lt;') + '. Sign in with the right account and request a fresh link.</p>'));
+    if (!gmailSend.tokensGrantGmailSend(tokens)) {
+      return res.status(400).send(page('Gmail send permission not granted', '<p>The consent did not include permission to send mail. Request a fresh link, sign in as ' + expected + ', and approve sending mail.</p>'));
     }
     // Show the token once. It is never logged and never stored by the
     // server; the parent pastes it into the Render env var.

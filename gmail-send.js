@@ -32,15 +32,11 @@ const { google } = require('googleapis');
 const crypto = require('crypto');
 
 const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
-// gmail.readonly is required because the setup callback and the
-// smtp-status check both call gmail.users.getProfile to confirm the
-// account, and getProfile is NOT allowed by gmail.send alone. With
-// gmail.send only, Google returns 403 "Insufficient Permission" on
-// getProfile, so the consent flow fails even though consent itself
-// worked. Readonly does not read mail, it only allows the profile
-// check. Both scopes must also be listed in Cloud Console Data Access.
-const GMAIL_PROFILE_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-const GMAIL_SCOPES = [GMAIL_SEND_SCOPE, GMAIL_PROFILE_SCOPE];
+// gmail.send is the only scope requested. gmail.readonly was dropped
+// on 2026-12-11: it is a broad restricted scope and was only used for
+// a getProfile account check during owner setup. Token validity is now
+// checked by refreshing the access token, which needs no extra scope.
+const GMAIL_SCOPES = [GMAIL_SEND_SCOPE];
 const GMAIL_API_TIMEOUT_MS = 30000;
 const AUTH_STATE_TTL_MS = 10 * 60 * 1000; // setup link is good for 10 minutes
 
@@ -176,30 +172,28 @@ function apiErrorMessage(e) {
   );
 }
 
-// Verify the env refresh token: a getProfile call. Returns the profile
-// (emailAddress, messagesTotal). Throws with a plain message on failure.
+// Verify the env refresh token by refreshing the access token. This
+// proves the token still works without needing gmail.readonly for a
+// getProfile call. Returns the configured sender address.
 async function verifyGmailApi() {
-  const gmail = gmailClientFromEnv();
+  const client = getGmailOAuth2Client();
+  client.setCredentials({ refresh_token: process.env.GMAIL_REFRESH_TOKEN });
   const res = await Promise.race([
-    gmail.users.getProfile({ userId: 'me' }),
+    client.getAccessToken(),
     new Promise((_, reject) =>
       setTimeout(() => reject(new Error('Gmail API check timed out after 30s')), GMAIL_API_TIMEOUT_MS)
     ),
   ]);
-  return res.data;
+  if (!res || !res.token) throw new Error('Gmail token refresh returned no access token');
+  return { emailAddress: gmailSenderAddress() };
 }
 
-// Same check, but with freshly exchanged tokens (used by the setup
-// callback to confirm the account before showing the refresh token).
-async function getGmailProfile(tokens) {
-  const gmail = gmailClientForTokens(tokens);
-  const res = await Promise.race([
-    gmail.users.getProfile({ userId: 'me' }),
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Gmail API check timed out after 30s')), GMAIL_API_TIMEOUT_MS)
-    ),
-  ]);
-  return res.data;
+// Confirm freshly exchanged tokens actually carry the gmail.send scope
+// (used by the setup callback before showing the refresh token). The
+// admin-only, single-use state link is what ties this consent to the
+// operator; no profile scope is requested.
+function tokensGrantGmailSend(tokens) {
+  return String((tokens && tokens.scope) || '').split(/\s+/).includes(GMAIL_SEND_SCOPE);
 }
 
 // Send one email through the Gmail API. Returns { sent: true, via:
@@ -230,7 +224,6 @@ async function sendViaGmailApi(to, subject, text, clientOverride) {
 
 module.exports = {
   GMAIL_SEND_SCOPE,
-  GMAIL_PROFILE_SCOPE,
   GMAIL_SCOPES,
   GMAIL_API_TIMEOUT_MS,
   bareAddress,
@@ -245,6 +238,6 @@ module.exports = {
   buildRawMessage,
   decodeRawMessage,
   verifyGmailApi,
-  getGmailProfile,
+  tokensGrantGmailSend,
   sendViaGmailApi,
 };

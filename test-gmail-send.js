@@ -86,11 +86,11 @@ async function main() {
     });
   });
 
-  await test('getGmailAuthUrl: gmail.send + gmail.readonly scopes, offline, consent, redirect', () => {
+  await test('getGmailAuthUrl: gmail.send scope only, offline, consent, redirect', () => {
     withEnv({ GOOGLE_CLIENT_ID: 'test-id.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'test-secret', BASE_URL: 'https://h-car.onrender.com' }, () => {
       const url = gmailSend.getGmailAuthUrl('state123');
       assert.ok(url.includes(encodeURIComponent(gmailSend.GMAIL_SEND_SCOPE)), 'scope includes gmail.send: ' + url);
-      assert.ok(url.includes(encodeURIComponent(gmailSend.GMAIL_PROFILE_SCOPE)), 'scope includes gmail.readonly for getProfile, gmail.send alone gives 403 Insufficient Permission: ' + url);
+      assert.ok(!url.includes('gmail.readonly'), 'no gmail.readonly scope requested: ' + url);
       assert.ok(!url.includes('googlehealth'), 'no health scopes leak into the mail consent');
       assert.ok(url.includes('access_type=offline'), 'offline access for a refresh token');
       assert.ok(url.includes('prompt=consent'), 'consent forced so a refresh token is issued');
